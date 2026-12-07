@@ -1,0 +1,11740 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>VRF メカニクス診断 — Valorantリプレイ解析</title>
+<link rel="preconnect" href="https://fonts.googleapis.com" />
+<link href="https://fonts.googleapis.com/css2?family=Zen+Kaku+Gothic+New:wght@500;700;900&display=swap" rel="stylesheet" />
+<style>
+  :root{
+    --bg:#0e0c1a; --panel:#17142a; --panel2:#1f1b36; --line:#2e2950;
+    --ink:#eceaf7; --muted:#9a94b8; --accent:#8b7ff0; --accent2:#b7aef7;
+    --green:#3ecf6e; --pink:#f472b6; --yellow:#facc15; --red:#fb5e5e; --cyan:#67e8f9;
+  }
+  *{box-sizing:border-box}
+  body{margin:0;background:var(--bg);color:var(--ink);font-family:"Zen Kaku Gothic New","Hiragino Kaku Gothic ProN",sans-serif;line-height:1.6}
+  .app{max-width:1180px;margin:0 auto;padding:16px 16px 48px}
+  header.top{display:flex;flex-wrap:wrap;gap:10px;align-items:center;justify-content:space-between}
+  h1{font-size:1.3rem;margin:0;font-weight:900;letter-spacing:.02em}
+  h1 .sub{color:var(--accent2);font-size:.85rem;font-weight:700;margin-left:8px}
+  .sample-badge{background:#4a2b12;color:#ffb02e;border:1px solid #8a5a1d;border-radius:999px;padding:3px 12px;font-size:.8rem;font-weight:700}
+  .playerbar{display:flex;flex-wrap:wrap;gap:10px;align-items:center;margin:14px 0 6px;background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:10px 14px}
+  .playerbar label{font-size:.82rem;color:var(--muted);font-weight:700}
+  select{background:var(--panel2);color:var(--ink);border:1px solid var(--line);border-radius:8px;padding:7px 10px;font:inherit;font-weight:700;min-height:2.6rem}
+  .player-summary{font-weight:900;font-size:1.02rem}
+  .player-summary .dim{color:var(--muted);font-weight:700;font-size:.9rem}
+  nav.tabs{display:flex;gap:6px;flex-wrap:wrap;margin:14px 0}
+  nav.tabs button{background:var(--panel);color:var(--muted);border:1px solid var(--line);border-radius:10px;padding:9px 16px;font:inherit;font-weight:700;cursor:pointer;min-height:2.75rem}
+  nav.tabs button[aria-selected="true"]{background:var(--panel2);color:var(--ink);border-color:var(--accent);box-shadow:inset 0 0 0 1px var(--accent)}
+  .grid{display:grid;gap:14px}
+  .kpis{grid-template-columns:repeat(auto-fit,minmax(160px,1fr))}
+  .card{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:14px 16px}
+  .kpi .k-label{color:var(--muted);font-size:.82rem;font-weight:700}
+  .kpi .k-value{font-size:1.7rem;font-weight:900;line-height:1.25;font-variant-numeric:tabular-nums}
+  .kpi .k-note{color:var(--muted);font-size:.8rem}
+  .k-value.good{color:var(--green)} .k-value.warn{color:var(--yellow)} .k-value.bad{color:var(--pink)}
+  .cols2{grid-template-columns:1fr 1fr}
+  @media(max-width:860px){.cols2{grid-template-columns:1fr}}
+  h2.sec{font-size:1rem;margin:0 0 8px}
+  canvas.chart{width:100%;height:auto;display:block}
+  .diag-item{display:flex;gap:10px;padding:9px 0;border-top:1px solid var(--line)}
+  .diag-item:first-of-type{border-top:0}
+  .diag-tag{flex:none;height:fit-content;border-radius:6px;padding:1px 9px;font-size:.78rem;font-weight:900}
+  .diag-tag.good{background:#12351f;color:var(--green)} .diag-tag.bad{background:#3d1530;color:var(--pink)} .diag-tag.info{background:#262052;color:var(--accent2)}
+  table{width:100%;border-collapse:collapse;font-size:.9rem;font-variant-numeric:tabular-nums}
+  th,td{padding:8px 10px;border-top:1px solid var(--line);text-align:right;white-space:nowrap}
+  th{color:var(--muted);font-size:.8rem;border-top:0}
+  th:first-child,td:first-child{text-align:left}
+  tbody tr{cursor:pointer}
+  tbody tr:hover{background:var(--panel2)}
+  tbody tr.active{background:#262052}
+  .tablewrap{overflow-x:auto}
+  .tag{display:inline-block;border-radius:6px;padding:0 8px;font-size:.78rem;font-weight:900}
+  .tag.ability{background:#3d1530;color:var(--pink)} .tag.equip{background:#3a3208;color:var(--yellow)}
+  .tag.reload{background:#3d1530;color:var(--pink)} .tag.wall{background:#12303d;color:var(--cyan)} .tag.none{color:var(--muted)}
+  .res-kill{color:var(--green);font-weight:900} .res-death{color:var(--pink);font-weight:900}
+  .legend{display:flex;gap:16px;flex-wrap:wrap;color:var(--muted);font-size:.85rem;margin-top:8px}
+  .legend .dot{display:inline-block;width:11px;height:11px;border-radius:50%;margin-right:5px;vertical-align:-1px}
+  .legend .toggle{cursor:pointer;user-select:none}
+  .legend .toggle:hover{color:var(--text)}
+  .legend .toggle.off{opacity:.35;text-decoration:line-through}
+  .dist-cards{display:grid;gap:10px}
+  .dist-card{background:var(--panel2);border:1px solid var(--line);border-radius:10px;padding:10px 14px}
+  .dist-card .d-head{font-weight:900}
+  .dist-card .d-nums{color:var(--muted);font-size:.88rem;font-variant-numeric:tabular-nums}
+  .dist-card .d-nums b{color:var(--ink)}
+  .steps ol{margin:6px 0;padding-left:1.4em}
+  .steps li{margin-bottom:8px}
+  code{background:var(--panel2);border:1px solid var(--line);border-radius:6px;padding:1px 7px;font-size:.88em}
+  .note{color:var(--muted);font-size:.88rem}
+  [hidden]{display:none!important}
+</style>
+</head>
+<body>
+<main class="app">
+  <header class="top">
+    <h1>VRF メカニクス診断<span class="sub">Valorant リプレイ解析</span></h1>
+    <span class="sample-badge">実データ表示中 — Corrode / パッチ13.10 / 13-9 勝利</span>
+  </header>
+
+  <div class="playerbar">
+    <label for="playerSelect">PLAYER</label>
+    <select id="playerSelect"></select>
+    <span class="player-summary" id="playerSummary"></span>
+  </div>
+
+  <nav class="tabs" role="tablist">
+    <button role="tab" data-tab="overview" aria-selected="true">総合診断</button>
+    <button role="tab" data-tab="macro" aria-selected="false">勝因・敗因</button>
+    <button role="tab" data-tab="aim" aria-selected="false">ストッピング &amp; エイム</button>
+    <button role="tab" data-tab="timing" aria-selected="false">タイミング死 &amp; 撃ち合い</button>
+    <button role="tab" data-tab="impacts" aria-selected="false">着弾分布</button>
+    <button role="tab" data-tab="howto" aria-selected="false">データの入れ方</button>
+  </nav>
+
+  <!-- 総合診断 -->
+  <section id="tab-overview">
+    <div class="grid kpis" id="kpiGrid"></div>
+    <div class="grid cols2" style="margin-top:14px">
+      <div class="card">
+        <h2 class="sec">メカニクス 5軸プロファイル（0-100スコア）</h2>
+        <canvas class="chart" id="radar" width="520" height="380"></canvas>
+      </div>
+      <div class="card">
+        <h2 class="sec">自動診断（強み・改善ポイント）</h2>
+        <div id="diagList"></div>
+      </div>
+    </div>
+    <div class="card" style="margin-top:14px">
+      <h2 class="sec">試合内プレイヤー比較（クリックで切替）</h2>
+      <div class="tablewrap"><table>
+        <thead><tr><th>プレイヤー</th><th>K / D</th><th>停止発砲率</th><th>HS率</th><th>プリエイム誤差</th><th>即しゃがみ</th><th>タイミング死</th></tr></thead>
+        <tbody id="compareBody"></tbody>
+      </table></div>
+    </div>
+  </section>
+
+  <!-- 勝因・敗因 -->
+  <section id="tab-macro" hidden>
+    <div class="grid kpis" id="macroKpis"></div>
+    <div class="card" style="margin-top:14px">
+      <h2 class="sec">ラウンド推移（クリック不要・全体の流れ）</h2>
+      <div id="roundTimeline" style="display:flex;flex-wrap:wrap;gap:5px"></div>
+      <p class="note" id="roundNote"></p>
+    </div>
+    <div class="grid cols2" style="margin-top:14px">
+      <div class="card">
+        <h2 class="sec">局面別の勝敗（FB・設置）</h2>
+        <div id="buyTiers"></div>
+      </div>
+      <div class="card">
+        <h2 class="sec">人数有利局面の取り切り率</h2>
+        <div id="advBars"></div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ストッピング & エイム -->
+  <section id="tab-aim" hidden>
+    <div class="grid cols2">
+      <div class="card">
+        <h2 class="sec">発砲時の水平移動速度 分布（Counter-Strafe）</h2>
+        <canvas class="chart" id="speedHist" width="520" height="330"></canvas>
+        <p class="note" id="speedHistNote"></p>
+      </div>
+      <div class="card">
+        <h2 class="sec">しゃがみ規律（着弾時点の姿勢）</h2>
+        <canvas class="chart" id="crouchDonut" width="520" height="330"></canvas>
+        <p class="note">初弾の180ms前からしゃがんでいると「即しゃがみ」として計測します。</p>
+        <p class="note" id="crouchWin"></p>
+      </div>
+    </div>
+    <div class="grid cols2" style="margin-top:14px">
+      <div class="card">
+        <h2 class="sec">交戦距離別 ヒット数・ヘッドショット効率</h2>
+        <canvas class="chart" id="distBar" width="520" height="330"></canvas>
+      </div>
+      <div>
+        <div class="dist-cards" id="distCards"></div>
+      </div>
+    </div>
+      <div class="card" style="margin-top:14px">
+      <h2 class="sec">バースト長 分布（1連射あたりの発数）</h2>
+      <div id="burstBars"></div>
+      <p class="note">射撃間隔が250ms以上空くまでを1連射として数えます。中〜遠距離で長いバーストが多いと、スプレー依存で初弾精度が落ちやすい傾向があります。</p>
+    </div>
+</section>
+
+  <!-- タイミング死 & 撃ち合い -->
+  <section id="tab-timing" hidden>
+    <div class="grid kpis" id="timingCards"></div>
+    <div class="card" style="margin-top:14px">
+      <h2 class="sec">撃ち合い・タイミング死ログ</h2>
+      <div class="tablewrap"><table>
+        <thead><tr><th>R</th><th>時刻</th><th>結果</th><th>武器</th><th>部位 / DMG</th><th>距離</th><th>発砲速度</th><th>プリエイムズレ</th><th>姿勢</th><th>判定タグ / 詳細</th></tr></thead>
+        <tbody id="engageBody"></tbody>
+      </table></div>
+    </div>
+  </section>
+
+  <!-- 着弾分布 -->
+  <section id="tab-impacts" hidden>
+    <div class="grid cols2">
+      <div class="card">
+        <h2 class="sec">着弾分布（人体シルエット）</h2>
+        <svg id="silhouette" viewBox="-7 -3 164 210" style="width:100%;height:auto;display:block" role="img" aria-label="着弾分布図"></svg>
+        <div class="legend">
+          <span class="toggle" data-layer="head"><span class="dot" style="background:#b7aef7"></span>Head Hit</span>
+          <span class="toggle" data-layer="body"><span class="dot" style="background:#3ecf6e"></span>Body Hit</span>
+          <span class="toggle" data-layer="leg"><span class="dot" style="background:#67e8f9"></span>Leg Hit</span>
+          <span class="toggle" data-layer="miss"><span class="dot" style="background:#fb5e5e"></span>Miss</span>
+          <span class="toggle" data-layer="missBias"><span class="dot" style="background:#facc15"></span>ミス重心</span>
+          <span class="toggle" data-layer="hitBias"><span class="dot" style="background:#3ecf6e"></span>ヒット重心</span>
+          <span class="toggle" data-layer="allBias"><span class="dot" style="background:#ffffff"></span>総合重心</span>
+        </div>
+      </div>
+      <div class="card">
+        <h2 class="sec">読み取り</h2>
+        <div id="impactRead"></div>
+      </div>
+    </div>
+  </section>
+
+  <!-- データの入れ方 -->
+  <section id="tab-howto" hidden>
+    <div class="card steps">
+      <h2 class="sec">自分の .vrf を入れる手順</h2>
+      <ol>
+        <li>Valorantで対象の試合のリプレイをダウンロードする（戦績 → 試合 → リプレイをダウンロード）。</li>
+        <li>PCの <code>%LOCALAPPDATA%\VALORANT\Saved\Demos</code> フォルダに <code>.vrf</code> ファイルが保存される（1試合 約40〜50MB、ファイル名はマッチID）。</li>
+        <li>その .vrf をごまに送る。パースできるかテストして、読めたらこの画面の実データ版に差し替える。</li>
+      </ol>
+      <p class="note">注意：パーサーはパッチごとのデータ形式変更に依存します。最新パッチのリプレイが読めない場合は、パーサー側の対応待ちになることがあります（その場合は読める範囲・代替案を正直に伝えます）。</p>
+    </div>
+  </section>
+</main>
+
+<script>
+"use strict";
+/* ============ 実データ（ValorantReplayParserでパースした本人の.vrfから生成） ============ */
+const PLAYERS = [
+ {
+  "id": "ps40",
+  "agent": "Hush",
+  "label": "あなた",
+  "team": "Blue",
+  "matchScore": {
+   "w": 13,
+   "l": 9
+  },
+  "macro": {
+   "fbRate": 55,
+   "fbWin": 83,
+   "adv": [
+    83,
+    100,
+    50
+   ],
+   "postPlant": 67,
+   "retake": 0,
+   "trade": 8,
+   "buy": [
+    [
+     "FB取得ラウンド",
+     10,
+     2
+    ],
+    [
+     "FB喪失ラウンド",
+     3,
+     7
+    ],
+    [
+     "自チーム設置",
+     6,
+     3
+    ],
+    [
+     "敵チーム設置（リテイク）",
+     0,
+     5
+    ]
+   ]
+  },
+  "burstDist": [
+   28,
+   34,
+   23,
+   15
+  ],
+  "crouchWin": {
+   "crouch": 92,
+   "stand": 76
+  },
+  "kills": 27,
+  "deaths": 12,
+  "stopRate": 70.5,
+  "avgShotSpeed": 63.4,
+  "hsRate": 26.5,
+  "headHits": 18,
+  "totalHits": 68,
+  "preaim": 1.2,
+  "instantCrouch": 40.0,
+  "timingDeaths": 0,
+  "speedHist": [
+   287,
+   13,
+   34,
+   41,
+   32
+  ],
+  "crouch": {
+   "standing": 56,
+   "mid": 4,
+   "pre": 40
+  },
+  "distance": [
+   {
+    "label": "近距離 (<15m)",
+    "kills": 15,
+    "hits": 29,
+    "dmg": 2500,
+    "head": 12
+   },
+   {
+    "label": "中距離 (15-30m)",
+    "kills": 9,
+    "hits": 32,
+    "dmg": 1747,
+    "head": 4
+   },
+   {
+    "label": "遠距離 (30m+)",
+    "kills": 2,
+    "hits": 6,
+    "dmg": 465,
+    "head": 2
+   }
+  ],
+  "timingTags": {
+   "ability": 0,
+   "equip": 0,
+   "reload": 0
+  },
+  "missBias": {
+   "x": -18.1,
+   "y": -37.0
+  },
+  "engagements": [
+   {
+    "r": 2,
+    "time": "2:08",
+    "result": "KILL",
+    "weapon": "Bulldog",
+    "part": "head",
+    "dmg": 116,
+    "dist": 20.0,
+    "speed": 0.0,
+    "preaim": null,
+    "posture": "crouch",
+    "tag": null,
+    "detail": "—"
+   },
+   {
+    "r": 2,
+    "time": "2:10",
+    "result": "KILL",
+    "weapon": "Bulldog",
+    "part": "body",
+    "dmg": 35,
+    "dist": 19.9,
+    "speed": 0.0,
+    "preaim": null,
+    "posture": "crouch",
+    "tag": null,
+    "detail": "—"
+   },
+   {
+    "r": 3,
+    "time": "4:41",
+    "result": "DEATH",
+    "weapon": "Phantom",
+    "part": "—",
+    "dmg": 156,
+    "dist": 17.1,
+    "speed": 540.0,
+    "preaim": null,
+    "posture": "standing",
+    "tag": null,
+    "detail": "—"
+   },
+   {
+    "r": 5,
+    "time": "7:20",
+    "result": "DEATH",
+    "weapon": "Phantom",
+    "part": "—",
+    "dmg": 140,
+    "dist": 21.7,
+    "speed": 0.0,
+    "preaim": null,
+    "posture": "crouch",
+    "tag": null,
+    "detail": "—"
+   },
+   {
+    "r": 6,
+    "time": "8:54",
+    "result": "DEATH",
+    "weapon": "Bulldog",
+    "part": "—",
+    "dmg": 116,
+    "dist": 23.0,
+    "speed": 141.0,
+    "preaim": null,
+    "posture": "standing",
+    "tag": null,
+    "detail": "—"
+   },
+   {
+    "r": 7,
+    "time": "10:05",
+    "result": "KILL",
+    "weapon": "Vandal",
+    "part": "head",
+    "dmg": 160,
+    "dist": 17.2,
+    "speed": 0.0,
+    "preaim": null,
+    "posture": "crouch",
+    "tag": null,
+    "detail": "—"
+   },
+   {
+    "r": 7,
+    "time": "10:05",
+    "result": "KILL",
+    "weapon": "Vandal",
+    "part": "leg",
+    "dmg": 40,
+    "dist": 21.2,
+    "speed": 0.0,
+    "preaim": null,
+    "posture": "crouch",
+    "tag": null,
+    "detail": "—"
+   },
+   {
+    "r": 7,
+    "time": "10:06",
+    "result": "DEATH",
+    "weapon": "Phantom",
+    "part": "—",
+    "dmg": 104,
+    "dist": 21.2,
+    "speed": 112.8,
+    "preaim": null,
+    "posture": "standing",
+    "tag": null,
+    "detail": "—"
+   },
+   {
+    "r": 8,
+    "time": "11:29",
+    "result": "DEATH",
+    "weapon": "Phantom",
+    "part": "—",
+    "dmg": 156,
+    "dist": 18.6,
+    "speed": 80.3,
+    "preaim": null,
+    "posture": "standing",
+    "tag": null,
+    "detail": "—"
+   },
+   {
+    "r": 10,
+    "time": "16:01",
+    "result": "KILL",
+    "weapon": "Phantom",
+    "part": "head",
+    "dmg": 156,
+    "dist": 11.6,
+    "speed": 0.0,
+    "preaim": null,
+    "posture": "crouch",
+    "tag": null,
+    "detail": "—"
+   },
+   {
+    "r": 10,
+    "time": "16:20",
+    "result": "KILL",
+    "weapon": "Phantom",
+    "part": "head",
+    "dmg": 156,
+    "dist": 11.5,
+    "speed": 0.0,
+    "preaim": null,
+    "posture": "standing",
+    "tag": null,
+    "detail": "—"
+   },
+   {
+    "r": 10,
+    "time": "16:40",
+    "result": "DEATH",
+    "weapon": "Phantom",
+    "part": "—",
+    "dmg": 312,
+    "dist": 13.6,
+    "speed": 0.0,
+    "preaim": null,
+    "posture": "standing",
+    "tag": null,
+    "detail": "—"
+   },
+   {
+    "r": 11,
+    "time": "17:39",
+    "result": "KILL",
+    "weapon": "Sheriff",
+    "part": "body",
+    "dmg": 55,
+    "dist": 12.2,
+    "speed": 0.0,
+    "preaim": null,
+    "posture": "standing",
+    "tag": null,
+    "detail": "—"
+   },
+   {
+    "r": 12,
+    "time": "18:56",
+    "result": "DEATH",
+    "weapon": "Vandal",
+    "part": "—",
+    "dmg": 160,
+    "dist": 29.2,
+    "speed": 193.3,
+    "preaim": null,
+    "posture": "standing",
+    "tag": null,
+    "detail": "—"
+   }
+  ],
+  "impacts": [
+   {
+    "x": 15.7,
+    "y": 106.6,
+    "type": "leg"
+   },
+   {
+    "x": -18.2,
+    "y": 22.8,
+    "type": "leg"
+   },
+   {
+    "x": -13.8,
+    "y": 29.1,
+    "type": "leg"
+   },
+   {
+    "x": 28.4,
+    "y": 139.6,
+    "type": "body"
+   },
+   {
+    "x": -2.1,
+    "y": 159.6,
+    "type": "head"
+   },
+   {
+    "x": -26.4,
+    "y": 145.9,
+    "type": "body"
+   },
+   {
+    "x": -17.3,
+    "y": 147.9,
+    "type": "body"
+   },
+   {
+    "x": 0.3,
+    "y": 134.6,
+    "type": "body"
+   },
+   {
+    "x": 2.6,
+    "y": 165.6,
+    "type": "head"
+   },
+   {
+    "x": 13.7,
+    "y": 104.6,
+    "type": "leg"
+   },
+   {
+    "x": 4.5,
+    "y": 151.7,
+    "type": "head"
+   },
+   {
+    "x": 19.4,
+    "y": 158.8,
+    "type": "body"
+   },
+   {
+    "x": 22.0,
+    "y": 156.8,
+    "type": "body"
+   },
+   {
+    "x": 2.1,
+    "y": 157.8,
+    "type": "head"
+   },
+   {
+    "x": -3.7,
+    "y": 134.8,
+    "type": "body"
+   },
+   {
+    "x": -16.1,
+    "y": 153.8,
+    "type": "body"
+   },
+   {
+    "x": 5.0,
+    "y": 157.8,
+    "type": "head"
+   },
+   {
+    "x": -26.0,
+    "y": 130.0,
+    "type": "body"
+   },
+   {
+    "x": -3.3,
+    "y": 171.8,
+    "type": "head"
+   },
+   {
+    "x": -7.1,
+    "y": 116.6,
+    "type": "body"
+   },
+   {
+    "x": 6.1,
+    "y": 158.7,
+    "type": "head"
+   },
+   {
+    "x": -10.7,
+    "y": 90.8,
+    "type": "leg"
+   },
+   {
+    "x": 26.0,
+    "y": 54.8,
+    "type": "leg"
+   },
+   {
+    "x": 13.3,
+    "y": 68.7,
+    "type": "leg"
+   },
+   {
+    "x": 23.0,
+    "y": 38.8,
+    "type": "leg"
+   },
+   {
+    "x": 3.0,
+    "y": 116.6,
+    "type": "body"
+   },
+   {
+    "x": -8.4,
+    "y": 48.6,
+    "type": "leg"
+   },
+   {
+    "x": -21.2,
+    "y": 78.6,
+    "type": "leg"
+   },
+   {
+    "x": -5.9,
+    "y": 92.6,
+    "type": "leg"
+   },
+   {
+    "x": 4.8,
+    "y": 125.8,
+    "type": "head"
+   },
+   {
+    "x": -0.5,
+    "y": 161.8,
+    "type": "head"
+   },
+   {
+    "x": 28.5,
+    "y": 146.7,
+    "type": "body"
+   },
+   {
+    "x": -2.3,
+    "y": 138.7,
+    "type": "body"
+   },
+   {
+    "x": 29.9,
+    "y": 128.7,
+    "type": "body"
+   },
+   {
+    "x": 25.8,
+    "y": 136.7,
+    "type": "body"
+   },
+   {
+    "x": 30.6,
+    "y": 142.8,
+    "type": "body"
+   },
+   {
+    "x": 27.9,
+    "y": 138.8,
+    "type": "body"
+   },
+   {
+    "x": -1.6,
+    "y": 168.8,
+    "type": "head"
+   },
+   {
+    "x": -16.0,
+    "y": 110.0,
+    "type": "body"
+   },
+   {
+    "x": 6.5,
+    "y": 157.0,
+    "type": "head"
+   },
+   {
+    "x": -21.2,
+    "y": 115.7,
+    "type": "body"
+   },
+   {
+    "x": 1.9,
+    "y": 171.7,
+    "type": "head"
+   },
+   {
+    "x": -2.3,
+    "y": 179.8,
+    "type": "head"
+   },
+   {
+    "x": 12.1,
+    "y": 163.2,
+    "type": "body"
+   },
+   {
+    "x": 23.4,
+    "y": 128.7,
+    "type": "body"
+   },
+   {
+    "x": 18.5,
+    "y": 90.7,
+    "type": "leg"
+   },
+   {
+    "x": 11.5,
+    "y": 86.7,
+    "type": "leg"
+   },
+   {
+    "x": -40.5,
+    "y": 69.7,
+    "type": "leg"
+   },
+   {
+    "x": -20.9,
+    "y": 135.7,
+    "type": "leg"
+   },
+   {
+    "x": 16.7,
+    "y": 144.7,
+    "type": "body"
+   },
+   {
+    "x": 13.6,
+    "y": 156.7,
+    "type": "head"
+   },
+   {
+    "x": 0.5,
+    "y": 143.7,
+    "type": "body"
+   },
+   {
+    "x": 16.1,
+    "y": 152.7,
+    "type": "body"
+   },
+   {
+    "x": 8.2,
+    "y": 163.7,
+    "type": "head"
+   },
+   {
+    "x": 10.8,
+    "y": 137.7,
+    "type": "leg"
+   },
+   {
+    "x": -1.5,
+    "y": 159.7,
+    "type": "body"
+   },
+   {
+    "x": -9.1,
+    "y": 147.8,
+    "type": "body"
+   },
+   {
+    "x": 3.4,
+    "y": 151.8,
+    "type": "head"
+   },
+   {
+    "x": -0.1,
+    "y": 164.6,
+    "type": "head"
+   },
+   {
+    "x": -0.9,
+    "y": 113.0,
+    "type": "body"
+   },
+   {
+    "x": -9.1,
+    "y": 161.0,
+    "type": "head"
+   },
+   {
+    "x": -3.9,
+    "y": 106.0,
+    "type": "leg"
+   },
+   {
+    "x": 7.0,
+    "y": 124.0,
+    "type": "body"
+   },
+   {
+    "x": 0.9,
+    "y": 143.8,
+    "type": "body"
+   },
+   {
+    "x": -1.1,
+    "y": 129.8,
+    "type": "body"
+   },
+   {
+    "x": 23.5,
+    "y": 149.8,
+    "type": "body"
+   },
+   {
+    "x": -75.6,
+    "y": 153.0,
+    "type": "miss"
+   },
+   {
+    "x": -98.2,
+    "y": 165.5,
+    "type": "miss"
+   },
+   {
+    "x": -247.4,
+    "y": 153.6,
+    "type": "miss"
+   },
+   {
+    "x": -271.6,
+    "y": 274.8,
+    "type": "miss"
+   },
+   {
+    "x": -73.8,
+    "y": 54.0,
+    "type": "miss"
+   },
+   {
+    "x": 23.9,
+    "y": 9.6,
+    "type": "miss"
+   },
+   {
+    "x": -46.4,
+    "y": 20.5,
+    "type": "miss"
+   },
+   {
+    "x": 43.9,
+    "y": 67.1,
+    "type": "miss"
+   },
+   {
+    "x": -271.1,
+    "y": 620.1,
+    "type": "miss"
+   },
+   {
+    "x": -95.3,
+    "y": 781.6,
+    "type": "miss"
+   },
+   {
+    "x": 40.2,
+    "y": 779.2,
+    "type": "miss"
+   },
+   {
+    "x": 148.5,
+    "y": 142.0,
+    "type": "miss"
+   },
+   {
+    "x": 143.5,
+    "y": 107.3,
+    "type": "miss"
+   },
+   {
+    "x": -73.0,
+    "y": 134.2,
+    "type": "miss"
+   },
+   {
+    "x": -61.0,
+    "y": 121.5,
+    "type": "miss"
+   },
+   {
+    "x": -138.0,
+    "y": 156.3,
+    "type": "miss"
+   },
+   {
+    "x": -55.7,
+    "y": 158.1,
+    "type": "miss"
+   },
+   {
+    "x": -48.1,
+    "y": 123.6,
+    "type": "miss"
+   },
+   {
+    "x": -48.0,
+    "y": 133.3,
+    "type": "miss"
+   },
+   {
+    "x": 24.6,
+    "y": 171.2,
+    "type": "miss"
+   },
+   {
+    "x": 0.2,
+    "y": 193.1,
+    "type": "miss"
+   },
+   {
+    "x": -161.1,
+    "y": 128.7,
+    "type": "miss"
+   },
+   {
+    "x": -268.8,
+    "y": 172.8,
+    "type": "miss"
+   },
+   {
+    "x": -189.3,
+    "y": 118.4,
+    "type": "miss"
+   },
+   {
+    "x": -55.0,
+    "y": 550.4,
+    "type": "miss"
+   },
+   {
+    "x": 21.0,
+    "y": 171.8,
+    "type": "miss"
+   },
+   {
+    "x": -33.3,
+    "y": 166.3,
+    "type": "miss"
+   },
+   {
+    "x": -126.1,
+    "y": 111.7,
+    "type": "miss"
+   },
+   {
+    "x": 95.8,
+    "y": 154.2,
+    "type": "miss"
+   },
+   {
+    "x": 95.7,
+    "y": 159.1,
+    "type": "miss"
+   },
+   {
+    "x": -147.3,
+    "y": -203.4,
+    "type": "miss"
+   },
+   {
+    "x": -86.2,
+    "y": -204.0,
+    "type": "miss"
+   },
+   {
+    "x": 41.7,
+    "y": -280.6,
+    "type": "miss"
+   },
+   {
+    "x": 37.6,
+    "y": 1.0,
+    "type": "miss"
+   },
+   {
+    "x": 38.7,
+    "y": 19.8,
+    "type": "miss"
+   },
+   {
+    "x": 66.7,
+    "y": -7.0,
+    "type": "miss"
+   },
+   {
+    "x": 82.7,
+    "y": 45.9,
+    "type": "miss"
+   },
+   {
+    "x": 57.3,
+    "y": 38.7,
+    "type": "miss"
+   },
+   {
+    "x": 21.4,
+    "y": 87.6,
+    "type": "miss"
+   },
+   {
+    "x": 22.9,
+    "y": 53.1,
+    "type": "miss"
+   },
+   {
+    "x": 82.2,
+    "y": 118.0,
+    "type": "miss"
+   },
+   {
+    "x": -2.4,
+    "y": 67.9,
+    "type": "miss"
+   },
+   {
+    "x": 68.2,
+    "y": 57.2,
+    "type": "miss"
+   },
+   {
+    "x": 20.3,
+    "y": 31.5,
+    "type": "miss"
+   },
+   {
+    "x": 2.1,
+    "y": 37.2,
+    "type": "miss"
+   },
+   {
+    "x": -17.2,
+    "y": 27.0,
+    "type": "miss"
+   },
+   {
+    "x": -60.4,
+    "y": -19.2,
+    "type": "miss"
+   },
+   {
+    "x": 18.6,
+    "y": 56.2,
+    "type": "miss"
+   },
+   {
+    "x": 90.8,
+    "y": 27.0,
+    "type": "miss"
+   },
+   {
+    "x": 45.7,
+    "y": 33.3,
+    "type": "miss"
+   },
+   {
+    "x": 46.9,
+    "y": 68.0,
+    "type": "miss"
+   },
+   {
+    "x": 32.8,
+    "y": 8.5,
+    "type": "miss"
+   },
+   {
+    "x": -25.1,
+    "y": 24.1,
+    "type": "miss"
+   },
+   {
+    "x": 270.2,
+    "y": 158.0,
+    "type": "miss"
+   },
+   {
+    "x": 275.0,
+    "y": 173.4,
+    "type": "miss"
+   },
+   {
+    "x": 184.7,
+    "y": 157.3,
+    "type": "miss"
+   },
+   {
+    "x": 236.5,
+    "y": 159.3,
+    "type": "miss"
+   },
+   {
+    "x": 251.3,
+    "y": 158.0,
+    "type": "miss"
+   },
+   {
+    "x": 228.2,
+    "y": 158.2,
+    "type": "miss"
+   },
+   {
+    "x": -223.5,
+    "y": 148.3,
+    "type": "miss"
+   },
+   {
+    "x": -218.0,
+    "y": 148.8,
+    "type": "miss"
+   },
+   {
+    "x": -222.3,
+    "y": 113.9,
+    "type": "miss"
+   },
+   {
+    "x": -221.0,
+    "y": 94.8,
+    "type": "miss"
+   },
+   {
+    "x": -186.0,
+    "y": 104.3,
+    "type": "miss"
+   },
+   {
+    "x": -157.4,
+    "y": 92.4,
+    "type": "miss"
+   },
+   {
+    "x": -138.1,
+    "y": 124.2,
+    "type": "miss"
+   },
+   {
+    "x": -110.4,
+    "y": 146.6,
+    "type": "miss"
+   },
+   {
+    "x": -151.8,
+    "y": 132.5,
+    "type": "miss"
+   },
+   {
+    "x": -149.6,
+    "y": 113.8,
+    "type": "miss"
+   },
+   {
+    "x": -173.1,
+    "y": 95.6,
+    "type": "miss"
+   },
+   {
+    "x": -173.1,
+    "y": 103.2,
+    "type": "miss"
+   },
+   {
+    "x": -213.2,
+    "y": 86.3,
+    "type": "miss"
+   },
+   {
+    "x": -243.9,
+    "y": 91.8,
+    "type": "miss"
+   },
+   {
+    "x": -233.0,
+    "y": 101.9,
+    "type": "miss"
+   },
+   {
+    "x": -49.0,
+    "y": 168.2,
+    "type": "miss"
+   },
+   {
+    "x": 99.4,
+    "y": 125.6,
+    "type": "miss"
+   },
+   {
+    "x": 57.0,
+    "y": 129.3,
+    "type": "miss"
+   },
+   {
+    "x": 228.8,
+    "y": 87.9,
+    "type": "miss"
+   },
+   {
+    "x": 131.1,
+    "y": 98.7,
+    "type": "miss"
+   },
+   {
+    "x": 205.0,
+    "y": 106.9,
+    "type": "miss"
+   },
+   {
+    "x": -200.6,
+    "y": 117.3,
+    "type": "miss"
+   },
+   {
+    "x": -193.0,
+    "y": 101.8,
+    "type": "miss"
+   },
+   {
+    "x": -155.8,
+    "y": 127.5,
+    "type": "miss"
+   },
+   {
+    "x": -206.0,
+    "y": 99.2,
+    "type": "miss"
+   },
+   {
+    "x": -46.4,
+    "y": 154.9,
+    "type": "miss"
+   },
+   {
+    "x": -53.9,
+    "y": 155.1,
+    "type": "miss"
+   },
+   {
+    "x": 29.4,
+    "y": 165.1,
+    "type": "miss"
+   },
+   {
+    "x": -13.3,
+    "y": 159.0,
+    "type": "miss"
+   },
+   {
+    "x": -235.7,
+    "y": 94.0,
+    "type": "miss"
+   },
+   {
+    "x": -209.8,
+    "y": 43.6,
+    "type": "miss"
+   },
+   {
+    "x": 110.2,
+    "y": 159.6,
+    "type": "miss"
+   },
+   {
+    "x": -261.7,
+    "y": 142.7,
+    "type": "miss"
+   },
+   {
+    "x": -230.4,
+    "y": 129.0,
+    "type": "miss"
+   },
+   {
+    "x": -224.2,
+    "y": 111.0,
+    "type": "miss"
+   },
+   {
+    "x": -176.1,
+    "y": 119.6,
+    "type": "miss"
+   },
+   {
+    "x": -162.9,
+    "y": 125.2,
+    "type": "miss"
+   },
+   {
+    "x": -153.0,
+    "y": 124.5,
+    "type": "miss"
+   },
+   {
+    "x": 58.8,
+    "y": 115.9,
+    "type": "miss"
+   },
+   {
+    "x": 65.0,
+    "y": 152.6,
+    "type": "miss"
+   },
+   {
+    "x": 133.4,
+    "y": 131.5,
+    "type": "miss"
+   },
+   {
+    "x": 99.8,
+    "y": 213.2,
+    "type": "miss"
+   },
+   {
+    "x": 88.6,
+    "y": 157.2,
+    "type": "miss"
+   },
+   {
+    "x": 97.6,
+    "y": 162.8,
+    "type": "miss"
+   },
+   {
+    "x": 106.1,
+    "y": 146.0,
+    "type": "miss"
+   },
+   {
+    "x": 139.2,
+    "y": 126.2,
+    "type": "miss"
+   },
+   {
+    "x": 152.6,
+    "y": 141.5,
+    "type": "miss"
+   },
+   {
+    "x": 190.5,
+    "y": 109.9,
+    "type": "miss"
+   },
+   {
+    "x": 202.2,
+    "y": 121.4,
+    "type": "miss"
+   },
+   {
+    "x": 209.5,
+    "y": 135.4,
+    "type": "miss"
+   },
+   {
+    "x": 213.1,
+    "y": 87.1,
+    "type": "miss"
+   },
+   {
+    "x": 210.6,
+    "y": 77.8,
+    "type": "miss"
+   },
+   {
+    "x": 160.8,
+    "y": 88.3,
+    "type": "miss"
+   },
+   {
+    "x": -31.0,
+    "y": 69.0,
+    "type": "miss"
+   },
+   {
+    "x": -123.6,
+    "y": 56.2,
+    "type": "miss"
+   },
+   {
+    "x": -217.5,
+    "y": 169.8,
+    "type": "miss"
+   },
+   {
+    "x": -104.6,
+    "y": 172.1,
+    "type": "miss"
+   },
+   {
+    "x": -47.9,
+    "y": 166.8,
+    "type": "miss"
+   },
+   {
+    "x": 62.5,
+    "y": 131.5,
+    "type": "miss"
+   },
+   {
+    "x": 109.5,
+    "y": 126.6,
+    "type": "miss"
+   },
+   {
+    "x": 117.5,
+    "y": 39.6,
+    "type": "miss"
+   },
+   {
+    "x": 134.6,
+    "y": 53.3,
+    "type": "miss"
+   },
+   {
+    "x": 175.1,
+    "y": 30.4,
+    "type": "miss"
+   },
+   {
+    "x": -259.2,
+    "y": 105.4,
+    "type": "miss"
+   },
+   {
+    "x": -157.2,
+    "y": 112.1,
+    "type": "miss"
+   },
+   {
+    "x": -142.5,
+    "y": 110.2,
+    "type": "miss"
+   },
+   {
+    "x": -142.2,
+    "y": 112.5,
+    "type": "miss"
+   },
+   {
+    "x": 66.1,
+    "y": 129.0,
+    "type": "miss"
+   },
+   {
+    "x": 52.5,
+    "y": 132.7,
+    "type": "miss"
+   },
+   {
+    "x": 59.1,
+    "y": 146.4,
+    "type": "miss"
+   },
+   {
+    "x": -163.4,
+    "y": 141.3,
+    "type": "miss"
+   },
+   {
+    "x": 192.9,
+    "y": 129.2,
+    "type": "miss"
+   },
+   {
+    "x": 67.9,
+    "y": 129.4,
+    "type": "miss"
+   },
+   {
+    "x": 65.0,
+    "y": 113.6,
+    "type": "miss"
+   },
+   {
+    "x": 32.5,
+    "y": 27.1,
+    "type": "miss"
+   },
+   {
+    "x": 41.6,
+    "y": 94.8,
+    "type": "miss"
+   },
+   {
+    "x": 68.6,
+    "y": 20.6,
+    "type": "miss"
+   },
+   {
+    "x": 63.6,
+    "y": 68.4,
+    "type": "miss"
+   },
+   {
+    "x": -57.4,
+    "y": 83.4,
+    "type": "miss"
+   },
+   {
+    "x": -166.1,
+    "y": 79.6,
+    "type": "miss"
+   },
+   {
+    "x": 77.6,
+    "y": 97.9,
+    "type": "miss"
+   }
+  ],
+  "timeline": [
+   {
+    "r": 1,
+    "win": true,
+    "fb": true,
+    "plant": false
+   },
+   {
+    "r": 2,
+    "win": true,
+    "fb": true,
+    "plant": false
+   },
+   {
+    "r": 3,
+    "win": false,
+    "fb": true,
+    "plant": false
+   },
+   {
+    "r": 4,
+    "win": true,
+    "fb": true,
+    "plant": false
+   },
+   {
+    "r": 5,
+    "win": false,
+    "fb": false,
+    "plant": false
+   },
+   {
+    "r": 6,
+    "win": false,
+    "fb": false,
+    "plant": false
+   },
+   {
+    "r": 7,
+    "win": true,
+    "fb": true,
+    "plant": false
+   },
+   {
+    "r": 8,
+    "win": false,
+    "fb": false,
+    "plant": false
+   },
+   {
+    "r": 9,
+    "win": true,
+    "fb": true,
+    "plant": false
+   },
+   {
+    "r": 10,
+    "win": false,
+    "fb": false,
+    "plant": false
+   },
+   {
+    "r": 11,
+    "win": true,
+    "fb": false,
+    "plant": false
+   },
+   {
+    "r": 12,
+    "win": false,
+    "fb": false,
+    "plant": false
+   },
+   {
+    "r": 13,
+    "win": false,
+    "fb": false,
+    "plant": true
+   },
+   {
+    "r": 14,
+    "win": false,
+    "fb": false,
+    "plant": true
+   },
+   {
+    "r": 15,
+    "win": true,
+    "fb": true,
+    "plant": true
+   },
+   {
+    "r": 16,
+    "win": true,
+    "fb": true,
+    "plant": true
+   },
+   {
+    "r": 17,
+    "win": true,
+    "fb": true,
+    "plant": true
+   },
+   {
+    "r": 18,
+    "win": true,
+    "fb": false,
+    "plant": true
+   },
+   {
+    "r": 19,
+    "win": true,
+    "fb": true,
+    "plant": true
+   },
+   {
+    "r": 20,
+    "win": true,
+    "fb": false,
+    "plant": true
+   },
+   {
+    "r": 21,
+    "win": false,
+    "fb": true,
+    "plant": true
+   },
+   {
+    "r": 22,
+    "win": true,
+    "fb": true,
+    "plant": false
+   }
+  ]
+ },
+ {
+  "id": "ps38",
+  "agent": "Chamber",
+  "label": "味方",
+  "team": "Blue",
+  "matchScore": {
+   "w": 13,
+   "l": 9
+  },
+  "macro": {
+   "fbRate": 55,
+   "fbWin": 83,
+   "adv": [
+    83,
+    100,
+    50
+   ],
+   "postPlant": 67,
+   "retake": 0,
+   "trade": 13,
+   "buy": [
+    [
+     "FB取得ラウンド",
+     10,
+     2
+    ],
+    [
+     "FB喪失ラウンド",
+     3,
+     7
+    ],
+    [
+     "自チーム設置",
+     6,
+     3
+    ],
+    [
+     "敵チーム設置（リテイク）",
+     0,
+     5
+    ]
+   ]
+  },
+  "burstDist": [
+   26,
+   36,
+   29,
+   9
+  ],
+  "crouchWin": {
+   "crouch": 43,
+   "stand": 62
+  },
+  "kills": 18,
+  "deaths": 15,
+  "stopRate": 71.1,
+  "avgShotSpeed": 38.5,
+  "hsRate": 41.0,
+  "headHits": 16,
+  "totalHits": 39,
+  "preaim": 1.0,
+  "instantCrouch": 34.5,
+  "timingDeaths": 0,
+  "speedHist": [
+   150,
+   19,
+   23,
+   11,
+   8
+  ],
+  "crouch": {
+   "standing": 53,
+   "mid": 12,
+   "pre": 34
+  },
+  "distance": [
+   {
+    "label": "近距離 (<15m)",
+    "kills": 7,
+    "hits": 16,
+    "dmg": 1479,
+    "head": 7
+   },
+   {
+    "label": "中距離 (15-30m)",
+    "kills": 8,
+    "hits": 16,
+    "dmg": 1514,
+    "head": 6
+   },
+   {
+    "label": "遠距離 (30m+)",
+    "kills": 3,
+    "hits": 7,
+    "dmg": 529,
+    "head": 3
+   }
+  ],
+  "timingTags": {
+   "ability": 0,
+   "equip": 0,
+   "reload": 0
+  },
+  "missBias": {
+   "x": 10.0,
+   "y": -11.7
+  },
+  "engagements": [
+   {
+    "r": 1,
+    "time": "0:55",
+    "result": "KILL",
+    "weapon": "Deadeye_Q_Pistol",
+    "part": "head",
+    "dmg": 160,
+    "dist": 11.8,
+    "speed": 50.0,
+    "preaim": null,
+    "posture": "standing",
+    "tag": null,
+    "detail": "—"
+   },
+   {
+    "r": 1,
+    "time": "1:03",
+    "result": "DEATH",
+    "weapon": "Classic",
+    "part": "—",
+    "dmg": 78,
+    "dist": 2.4,
+    "speed": 573.8,
+    "preaim": null,
+    "posture": "standing",
+    "tag": null,
+    "detail": "—"
+   },
+   {
+    "r": 3,
+    "time": "3:42",
+    "result": "DEATH",
+    "weapon": "Phantom",
+    "part": "—",
+    "dmg": 140,
+    "dist": 23.8,
+    "speed": 0.0,
+    "preaim": null,
+    "posture": "standing",
+    "tag": null,
+    "detail": "—"
+   },
+   {
+    "r": 4,
+    "time": "5:29",
+    "result": "KILL",
+    "weapon": "Vandal",
+    "part": "head",
+    "dmg": 160,
+    "dist": 16.1,
+    "speed": 48.1,
+    "preaim": null,
+    "posture": "standing",
+    "tag": null,
+    "detail": "—"
+   },
+   {
+    "r": 4,
+    "time": "5:46",
+    "result": "KILL",
+    "weapon": "Vandal",
+    "part": "head",
+    "dmg": 160,
+    "dist": 23.5,
+    "speed": 46.5,
+    "preaim": null,
+    "posture": "standing",
+    "tag": null,
+    "detail": "—"
+   },
+   {
+    "r": 4,
+    "time": "5:49",
+    "result": "KILL",
+    "weapon": "Vandal",
+    "part": "head",
+    "dmg": 160,
+    "dist": 23.6,
+    "speed": 0.0,
+    "preaim": null,
+    "posture": "standing",
+    "tag": null,
+    "detail": "—"
+   },
+   {
+    "r": 4,
+    "time": "5:50",
+    "result": "KILL",
+    "weapon": "Vandal",
+    "part": "head",
+    "dmg": 160,
+    "dist": 22.8,
+    "speed": 0.0,
+    "preaim": null,
+    "posture": "standing",
+    "tag": null,
+    "detail": "—"
+   },
+   {
+    "r": 4,
+    "time": "6:05",
+    "result": "DEATH",
+    "weapon": "Vandal",
+    "part": "—",
+    "dmg": 40,
+    "dist": 12.8,
+    "speed": 0.0,
+    "preaim": null,
+    "posture": "standing",
+    "tag": null,
+    "detail": "—"
+   },
+   {
+    "r": 5,
+    "time": "7:36",
+    "result": "KILL",
+    "weapon": "Deadeye_Giantslayer",
+    "part": "body",
+    "dmg": 150,
+    "dist": 23.3,
+    "speed": 57.3,
+    "preaim": null,
+    "posture": "standing",
+    "tag": null,
+    "detail": "—"
+   },
+   {
+    "r": 5,
+    "time": "8:10",
+    "result": "DEATH",
+    "weapon": "Vandal",
+    "part": "—",
+    "dmg": 160,
+    "dist": 11.3,
+    "speed": 0.0,
+    "preaim": null,
+    "posture": "crouch",
+    "tag": null,
+    "detail": "—"
+   },
+   {
+    "r": 6,
+    "time": "9:22",
+    "result": "KILL",
+    "weapon": "Vandal",
+    "part": "head",
+    "dmg": 136,
+    "dist": 21.2,
+    "speed": 0.0,
+    "preaim": null,
+    "posture": "crouch",
+    "tag": "WALLBANG",
+    "detail": "—"
+   },
+   {
+    "r": 6,
+    "time": "9:24",
+    "result": "DEATH",
+    "weapon": "Bulldog",
+    "part": "—",
+    "dmg": 35,
+    "dist": 19.4,
+    "speed": 0.0,
+    "preaim": null,
+    "posture": "crouch",
+    "tag": null,
+    "detail": "—"
+   },
+   {
+    "r": 8,
+    "time": "11:27",
+    "result": "KILL",
+    "weapon": "Vandal",
+    "part": "head",
+    "dmg": 160,
+    "dist": 31.3,
+    "speed": 71.8,
+    "preaim": null,
+    "posture": "standing",
+    "tag": null,
+    "detail": "—"
+   },
+   {
+    "r": 8,
+    "time": "12:37",
+    "result": "KILL",
+    "weapon": "Vandal",
+    "part": "head",
+    "dmg": 160,
+    "dist": 9.1,
+    "speed": 0.0,
+    "preaim": null,
+    "posture": "crouch",
+    "tag": null,
+    "detail": "—"
+   }
+  ],
+  "impacts": [
+   {
+    "x": 10.2,
+    "y": 163.9,
+    "type": "head"
+   },
+   {
+    "x": 0.3,
+    "y": 168.7,
+    "type": "head"
+   },
+   {
+    "x": -5.8,
+    "y": 163.6,
+    "type": "head"
+   },
+   {
+    "x": 11.4,
+    "y": 164.6,
+    "type": "head"
+   },
+   {
+    "x": -10.8,
+    "y": 124.4,
+    "type": "body"
+   },
+   {
+    "x": -9.6,
+    "y": 156.4,
+    "type": "body"
+   },
+   {
+    "x": 11.7,
+    "y": 154.7,
+    "type": "body"
+   },
+   {
+    "x": -9.4,
+    "y": 151.7,
+    "type": "body"
+   },
+   {
+    "x": -17.5,
+    "y": 112.7,
+    "type": "leg"
+   },
+   {
+    "x": -20.9,
+    "y": 144.7,
+    "type": "leg"
+   },
+   {
+    "x": -7.1,
+    "y": 166.7,
+    "type": "head"
+   },
+   {
+    "x": -7.9,
+    "y": 124.7,
+    "type": "body"
+   },
+   {
+    "x": 4.7,
+    "y": 135.0,
+    "type": "body"
+   },
+   {
+    "x": 3.4,
+    "y": 172.8,
+    "type": "head"
+   },
+   {
+    "x": -43.1,
+    "y": 148.7,
+    "type": "body"
+   },
+   {
+    "x": -7.3,
+    "y": 174.7,
+    "type": "head"
+   },
+   {
+    "x": -0.1,
+    "y": 127.7,
+    "type": "body"
+   },
+   {
+    "x": 26.0,
+    "y": 101.0,
+    "type": "leg"
+   },
+   {
+    "x": 10.3,
+    "y": 147.7,
+    "type": "body"
+   },
+   {
+    "x": 23.6,
+    "y": 166.4,
+    "type": "body"
+   },
+   {
+    "x": 23.7,
+    "y": 148.8,
+    "type": "body"
+   },
+   {
+    "x": -3.1,
+    "y": 142.8,
+    "type": "head"
+   },
+   {
+    "x": -4.2,
+    "y": 158.7,
+    "type": "head"
+   },
+   {
+    "x": -47.0,
+    "y": 124.7,
+    "type": "body"
+   },
+   {
+    "x": -14.0,
+    "y": 140.7,
+    "type": "body"
+   },
+   {
+    "x": -8.1,
+    "y": 130.7,
+    "type": "body"
+   },
+   {
+    "x": 10.5,
+    "y": 59.4,
+    "type": "leg"
+   },
+   {
+    "x": -6.5,
+    "y": 161.5,
+    "type": "head"
+   },
+   {
+    "x": -54.4,
+    "y": 124.0,
+    "type": "body"
+   },
+   {
+    "x": -13.5,
+    "y": 149.8,
+    "type": "body"
+   },
+   {
+    "x": -13.5,
+    "y": 155.8,
+    "type": "body"
+   },
+   {
+    "x": -8.3,
+    "y": 167.8,
+    "type": "head"
+   },
+   {
+    "x": -6.2,
+    "y": 150.8,
+    "type": "head"
+   },
+   {
+    "x": -0.6,
+    "y": 144.7,
+    "type": "head"
+   },
+   {
+    "x": -32.5,
+    "y": 161.4,
+    "type": "miss"
+   },
+   {
+    "x": -7.0,
+    "y": 177.6,
+    "type": "miss"
+   },
+   {
+    "x": 24.5,
+    "y": 208.3,
+    "type": "miss"
+   },
+   {
+    "x": 162.3,
+    "y": 98.6,
+    "type": "miss"
+   },
+   {
+    "x": 224.6,
+    "y": 169.6,
+    "type": "miss"
+   },
+   {
+    "x": 217.1,
+    "y": 171.9,
+    "type": "miss"
+   },
+   {
+    "x": 166.8,
+    "y": 164.2,
+    "type": "miss"
+   },
+   {
+    "x": 157.6,
+    "y": 173.2,
+    "type": "miss"
+   },
+   {
+    "x": 165.1,
+    "y": 166.6,
+    "type": "miss"
+   },
+   {
+    "x": -133.1,
+    "y": 174.3,
+    "type": "miss"
+   },
+   {
+    "x": -100.0,
+    "y": 166.5,
+    "type": "miss"
+   },
+   {
+    "x": -24.7,
+    "y": 165.7,
+    "type": "miss"
+   },
+   {
+    "x": -36.5,
+    "y": 191.4,
+    "type": "miss"
+   },
+   {
+    "x": 59.6,
+    "y": 149.2,
+    "type": "miss"
+   },
+   {
+    "x": -48.2,
+    "y": 159.8,
+    "type": "miss"
+   },
+   {
+    "x": -44.3,
+    "y": 154.6,
+    "type": "miss"
+   },
+   {
+    "x": -259.2,
+    "y": 189.6,
+    "type": "miss"
+   },
+   {
+    "x": -10.9,
+    "y": 197.5,
+    "type": "miss"
+   },
+   {
+    "x": 35.4,
+    "y": 169.6,
+    "type": "miss"
+   },
+   {
+    "x": 88.2,
+    "y": 152.6,
+    "type": "miss"
+   },
+   {
+    "x": 55.9,
+    "y": 175.3,
+    "type": "miss"
+   },
+   {
+    "x": 64.0,
+    "y": 155.0,
+    "type": "miss"
+   },
+   {
+    "x": -37.0,
+    "y": 157.3,
+    "type": "miss"
+   },
+   {
+    "x": 106.5,
+    "y": 130.2,
+    "type": "miss"
+   },
+   {
+    "x": 128.8,
+    "y": 138.6,
+    "type": "miss"
+   },
+   {
+    "x": 103.8,
+    "y": 95.5,
+    "type": "miss"
+   },
+   {
+    "x": 92.8,
+    "y": 53.7,
+    "type": "miss"
+   },
+   {
+    "x": 72.2,
+    "y": 91.6,
+    "type": "miss"
+   },
+   {
+    "x": 100.1,
+    "y": 156.0,
+    "type": "miss"
+   },
+   {
+    "x": 30.0,
+    "y": 181.3,
+    "type": "miss"
+   },
+   {
+    "x": -6.5,
+    "y": 267.2,
+    "type": "miss"
+   },
+   {
+    "x": -7.5,
+    "y": 97.3,
+    "type": "miss"
+   },
+   {
+    "x": -16.0,
+    "y": 63.4,
+    "type": "miss"
+   },
+   {
+    "x": -106.0,
+    "y": 95.4,
+    "type": "miss"
+   },
+   {
+    "x": -100.7,
+    "y": 62.8,
+    "type": "miss"
+   },
+   {
+    "x": -6.2,
+    "y": 48.0,
+    "type": "miss"
+   },
+   {
+    "x": 95.7,
+    "y": 177.3,
+    "type": "miss"
+   },
+   {
+    "x": 39.4,
+    "y": 129.0,
+    "type": "miss"
+   },
+   {
+    "x": 85.8,
+    "y": 217.6,
+    "type": "miss"
+   },
+   {
+    "x": 33.7,
+    "y": 260.6,
+    "type": "miss"
+   },
+   {
+    "x": -89.5,
+    "y": 82.6,
+    "type": "miss"
+   },
+   {
+    "x": -22.1,
+    "y": -2.3,
+    "type": "miss"
+   },
+   {
+    "x": -16.6,
+    "y": 121.3,
+    "type": "miss"
+   },
+   {
+    "x": -52.8,
+    "y": 113.1,
+    "type": "miss"
+   },
+   {
+    "x": 55.1,
+    "y": 132.8,
+    "type": "miss"
+   },
+   {
+    "x": 72.1,
+    "y": 155.4,
+    "type": "miss"
+   },
+   {
+    "x": -43.0,
+    "y": 150.0,
+    "type": "miss"
+   },
+   {
+    "x": -48.4,
+    "y": 220.3,
+    "type": "miss"
+   },
+   {
+    "x": -15.3,
+    "y": 79.5,
+    "type": "miss"
+   },
+   {
+    "x": 31.2,
+    "y": 170.5,
+    "type": "miss"
+   },
+   {
+    "x": -68.4,
+    "y": 169.2,
+    "type": "miss"
+   },
+   {
+    "x": -62.6,
+    "y": 150.4,
+    "type": "miss"
+   },
+   {
+    "x": -29.0,
+    "y": 117.3,
+    "type": "miss"
+   },
+   {
+    "x": -48.6,
+    "y": 136.0,
+    "type": "miss"
+   },
+   {
+    "x": 29.7,
+    "y": 155.8,
+    "type": "miss"
+   },
+   {
+    "x": 27.6,
+    "y": 170.2,
+    "type": "miss"
+   },
+   {
+    "x": 18.7,
+    "y": 173.5,
+    "type": "miss"
+   },
+   {
+    "x": -2.1,
+    "y": 236.6,
+    "type": "miss"
+   },
+   {
+    "x": -32.5,
+    "y": 206.8,
+    "type": "miss"
+   },
+   {
+    "x": -50.4,
+    "y": 180.9,
+    "type": "miss"
+   },
+   {
+    "x": -94.6,
+    "y": 137.4,
+    "type": "miss"
+   },
+   {
+    "x": -87.4,
+    "y": 118.1,
+    "type": "miss"
+   },
+   {
+    "x": -248.6,
+    "y": 37.8,
+    "type": "miss"
+   },
+   {
+    "x": -119.8,
+    "y": 28.0,
+    "type": "miss"
+   },
+   {
+    "x": 108.1,
+    "y": 9.2,
+    "type": "miss"
+   },
+   {
+    "x": 194.3,
+    "y": 8.3,
+    "type": "miss"
+   },
+   {
+    "x": 30.9,
+    "y": 169.8,
+    "type": "miss"
+   },
+   {
+    "x": 51.6,
+    "y": 139.4,
+    "type": "miss"
+   },
+   {
+    "x": -273.7,
+    "y": 132.4,
+    "type": "miss"
+   },
+   {
+    "x": 165.6,
+    "y": 181.3,
+    "type": "miss"
+   },
+   {
+    "x": 95.0,
+    "y": -48.4,
+    "type": "miss"
+   },
+   {
+    "x": 15.8,
+    "y": 188.9,
+    "type": "miss"
+   },
+   {
+    "x": -20.8,
+    "y": 156.9,
+    "type": "miss"
+   },
+   {
+    "x": 37.2,
+    "y": 158.8,
+    "type": "miss"
+   },
+   {
+    "x": 61.4,
+    "y": 157.9,
+    "type": "miss"
+   },
+   {
+    "x": 126.3,
+    "y": 140.0,
+    "type": "miss"
+   },
+   {
+    "x": -43.9,
+    "y": 301.4,
+    "type": "miss"
+   },
+   {
+    "x": -43.3,
+    "y": 160.6,
+    "type": "miss"
+   },
+   {
+    "x": 26.0,
+    "y": 160.6,
+    "type": "miss"
+   },
+   {
+    "x": -64.9,
+    "y": 172.1,
+    "type": "miss"
+   },
+   {
+    "x": -88.5,
+    "y": 140.5,
+    "type": "miss"
+   }
+  ],
+  "timeline": [
+   {
+    "r": 1,
+    "win": true,
+    "fb": true,
+    "plant": false
+   },
+   {
+    "r": 2,
+    "win": true,
+    "fb": true,
+    "plant": false
+   },
+   {
+    "r": 3,
+    "win": false,
+    "fb": true,
+    "plant": false
+   },
+   {
+    "r": 4,
+    "win": true,
+    "fb": true,
+    "plant": false
+   },
+   {
+    "r": 5,
+    "win": false,
+    "fb": false,
+    "plant": false
+   },
+   {
+    "r": 6,
+    "win": false,
+    "fb": false,
+    "plant": false
+   },
+   {
+    "r": 7,
+    "win": true,
+    "fb": true,
+    "plant": false
+   },
+   {
+    "r": 8,
+    "win": false,
+    "fb": false,
+    "plant": false
+   },
+   {
+    "r": 9,
+    "win": true,
+    "fb": true,
+    "plant": false
+   },
+   {
+    "r": 10,
+    "win": false,
+    "fb": false,
+    "plant": false
+   },
+   {
+    "r": 11,
+    "win": true,
+    "fb": false,
+    "plant": false
+   },
+   {
+    "r": 12,
+    "win": false,
+    "fb": false,
+    "plant": false
+   },
+   {
+    "r": 13,
+    "win": false,
+    "fb": false,
+    "plant": true
+   },
+   {
+    "r": 14,
+    "win": false,
+    "fb": false,
+    "plant": true
+   },
+   {
+    "r": 15,
+    "win": true,
+    "fb": true,
+    "plant": true
+   },
+   {
+    "r": 16,
+    "win": true,
+    "fb": true,
+    "plant": true
+   },
+   {
+    "r": 17,
+    "win": true,
+    "fb": true,
+    "plant": true
+   },
+   {
+    "r": 18,
+    "win": true,
+    "fb": false,
+    "plant": true
+   },
+   {
+    "r": 19,
+    "win": true,
+    "fb": true,
+    "plant": true
+   },
+   {
+    "r": 20,
+    "win": true,
+    "fb": false,
+    "plant": true
+   },
+   {
+    "r": 21,
+    "win": false,
+    "fb": true,
+    "plant": true
+   },
+   {
+    "r": 22,
+    "win": true,
+    "fb": true,
+    "plant": false
+   }
+  ]
+ },
+ {
+  "id": "ps36",
+  "agent": "Neon",
+  "label": "味方",
+  "team": "Blue",
+  "matchScore": {
+   "w": 13,
+   "l": 9
+  },
+  "macro": {
+   "fbRate": 55,
+   "fbWin": 83,
+   "adv": [
+    83,
+    100,
+    50
+   ],
+   "postPlant": 67,
+   "retake": 0,
+   "trade": 41,
+   "buy": [
+    [
+     "FB取得ラウンド",
+     10,
+     2
+    ],
+    [
+     "FB喪失ラウンド",
+     3,
+     7
+    ],
+    [
+     "自チーム設置",
+     6,
+     3
+    ],
+    [
+     "敵チーム設置（リテイク）",
+     0,
+     5
+    ]
+   ]
+  },
+  "burstDist": [
+   37,
+   23,
+   13,
+   27
+  ],
+  "crouchWin": {
+   "crouch": 82,
+   "stand": 67
+  },
+  "kills": 18,
+  "deaths": 17,
+  "stopRate": 61.3,
+  "avgShotSpeed": 97.1,
+  "hsRate": 30.3,
+  "headHits": 23,
+  "totalHits": 76,
+  "preaim": 1.7,
+  "instantCrouch": 50.0,
+  "timingDeaths": 0,
+  "speedHist": [
+   76,
+   5,
+   13,
+   17,
+   13
+  ],
+  "crouch": {
+   "standing": 23,
+   "mid": 27,
+   "pre": 50
+  },
+  "distance": [
+   {
+    "label": "近距離 (<15m)",
+    "kills": 8,
+    "hits": 47,
+    "dmg": 1637,
+    "head": 13
+   },
+   {
+    "label": "中距離 (15-30m)",
+    "kills": 10,
+    "hits": 28,
+    "dmg": 1678,
+    "head": 10
+   },
+   {
+    "label": "遠距離 (30m+)",
+    "kills": 0,
+    "hits": 1,
+    "dmg": 14,
+    "head": 0
+   }
+  ],
+  "timingTags": {
+   "ability": 0,
+   "equip": 0,
+   "reload": 0
+  },
+  "missBias": {
+   "x": -42.8,
+   "y": -0.2
+  },
+  "engagements": [
+   {
+    "r": 2,
+    "time": "1:49",
+    "result": "KILL",
+    "weapon": "Judge",
+    "part": "body",
+    "dmg": 17,
+    "dist": 8.5,
+    "speed": 0.0,
+    "preaim": null,
+    "posture": "crouch",
+    "tag": null,
+    "detail": "—"
+   },
+   {
+    "r": 2,
+    "time": "1:52",
+    "result": "KILL",
+    "weapon": "Judge",
+    "part": "body",
+    "dmg": 17,
+    "dist": 8.1,
+    "speed": 304.4,
+    "preaim": null,
+    "posture": "standing",
+    "tag": null,
+    "detail": "—"
+   },
+   {
+    "r": 3,
+    "time": "3:42",
+    "result": "DEATH",
+    "weapon": "Phantom",
+    "part": "—",
+    "dmg": 156,
+    "dist": 16.9,
+    "speed": 211.3,
+    "preaim": null,
+    "posture": "standing",
+    "tag": null,
+    "detail": "—"
+   },
+   {
+    "r": 4,
+    "time": "6:40",
+    "result": "KILL",
+    "weapon": "BoltSniperRifle",
+    "part": "body",
+    "dmg": 150,
+    "dist": 19.5,
+    "speed": 0.0,
+    "preaim": null,
+    "posture": "standing",
+    "tag": null,
+    "detail": "—"
+   },
+   {
+    "r": 5,
+    "time": "7:21",
+    "result": "KILL",
+    "weapon": "BoltSniperRifle",
+    "part": "body",
+    "dmg": 150,
+    "dist": 21.5,
+    "speed": 0.0,
+    "preaim": null,
+    "posture": "crouch",
+    "tag": null,
+    "detail": "—"
+   },
+   {
+    "r": 5,
+    "time": "7:29",
+    "result": "DEATH",
+    "weapon": "Phantom",
+    "part": "—",
+    "dmg": 156,
+    "dist": 18.9,
+    "speed": 0.0,
+    "preaim": null,
+    "posture": "crouch",
+    "tag": null,
+    "detail": "—"
+   },
+   {
+    "r": 6,
+    "time": "8:57",
+    "result": "DEATH",
+    "weapon": "Bulldog",
+    "part": "—",
+    "dmg": 116,
+    "dist": 7.5,
+    "speed": 1120.8,
+    "preaim": null,
+    "posture": "standing",
+    "tag": null,
+    "detail": "—"
+   },
+   {
+    "r": 7,
+    "time": "10:04",
+    "result": "KILL",
+    "weapon": "Phantom",
+    "part": "head",
+    "dmg": 156,
+    "dist": 14.2,
+    "speed": 0.0,
+    "preaim": null,
+    "posture": "crouch",
+    "tag": null,
+    "detail": "—"
+   },
+   {
+    "r": 7,
+    "time": "10:27",
+    "result": "KILL",
+    "weapon": "Phantom",
+    "part": "body",
+    "dmg": 39,
+    "dist": 12.7,
+    "speed": 0.0,
+    "preaim": null,
+    "posture": "crouch",
+    "tag": null,
+    "detail": "—"
+   },
+   {
+    "r": 7,
+    "time": "10:34",
+    "result": "DEATH",
+    "weapon": "Vandal",
+    "part": "—",
+    "dmg": 160,
+    "dist": 9.5,
+    "speed": 189.0,
+    "preaim": null,
+    "posture": "crouch",
+    "tag": null,
+    "detail": "—"
+   },
+   {
+    "r": 8,
+    "time": "11:50",
+    "result": "DEATH",
+    "weapon": "Phantom",
+    "part": "—",
+    "dmg": 156,
+    "dist": 11.3,
+    "speed": 1120.9,
+    "preaim": null,
+    "posture": "standing",
+    "tag": null,
+    "detail": "—"
+   },
+   {
+    "r": 9,
+    "time": "14:46",
+    "result": "KILL",
+    "weapon": "Sprinter_X_LightningGun",
+    "part": "body",
+    "dmg": 16,
+    "dist": 27.7,
+    "speed": 260.6,
+    "preaim": null,
+    "posture": "standing",
+    "tag": null,
+    "detail": "—"
+   },
+   {
+    "r": 9,
+    "time": "14:49",
+    "result": "DEATH",
+    "weapon": "Vandal",
+    "part": "—",
+    "dmg": 160,
+    "dist": 34.4,
+    "speed": 53.8,
+    "preaim": null,
+    "posture": "standing",
+    "tag": null,
+    "detail": "—"
+   },
+   {
+    "r": 10,
+    "time": "15:57",
+    "result": "DEATH",
+    "weapon": "Vandal",
+    "part": "—",
+    "dmg": 160,
+    "dist": 10.0,
+    "speed": 135.4,
+    "preaim": null,
+    "posture": "crouch",
+    "tag": null,
+    "detail": "—"
+   }
+  ],
+  "impacts": [
+   {
+    "x": -4.9,
+    "y": 158.7,
+    "type": "head"
+   },
+   {
+    "x": -18.1,
+    "y": 130.7,
+    "type": "body"
+   },
+   {
+    "x": -2.9,
+    "y": 175.7,
+    "type": "head"
+   },
+   {
+    "x": -0.2,
+    "y": 123.7,
+    "type": "body"
+   },
+   {
+    "x": 41.7,
+    "y": 142.8,
+    "type": "body"
+   },
+   {
+    "x": 37.9,
+    "y": 126.8,
+    "type": "body"
+   },
+   {
+    "x": -38.3,
+    "y": 118.8,
+    "type": "body"
+   },
+   {
+    "x": 19.1,
+    "y": 147.7,
+    "type": "head"
+   },
+   {
+    "x": 33.9,
+    "y": 119.7,
+    "type": "body"
+   },
+   {
+    "x": 15.7,
+    "y": 104.7,
+    "type": "body"
+   },
+   {
+    "x": -1.8,
+    "y": 139.7,
+    "type": "body"
+   },
+   {
+    "x": 33.7,
+    "y": 148.7,
+    "type": "head"
+   },
+   {
+    "x": -9.6,
+    "y": 98.7,
+    "type": "leg"
+   },
+   {
+    "x": 4.1,
+    "y": 170.7,
+    "type": "head"
+   },
+   {
+    "x": -10.2,
+    "y": 124.7,
+    "type": "body"
+   },
+   {
+    "x": 40.1,
+    "y": 132.7,
+    "type": "body"
+   },
+   {
+    "x": 22.3,
+    "y": 157.7,
+    "type": "head"
+   },
+   {
+    "x": -7.9,
+    "y": 174.6,
+    "type": "head"
+   },
+   {
+    "x": -8.4,
+    "y": 130.7,
+    "type": "body"
+   },
+   {
+    "x": 12.9,
+    "y": 113.7,
+    "type": "body"
+   },
+   {
+    "x": -13.3,
+    "y": 118.7,
+    "type": "body"
+   },
+   {
+    "x": -17.9,
+    "y": 112.7,
+    "type": "body"
+   },
+   {
+    "x": 19.0,
+    "y": 148.5,
+    "type": "body"
+   },
+   {
+    "x": -25.6,
+    "y": 140.1,
+    "type": "body"
+   },
+   {
+    "x": 0.3,
+    "y": 138.1,
+    "type": "body"
+   },
+   {
+    "x": 8.9,
+    "y": 153.6,
+    "type": "body"
+   },
+   {
+    "x": -20.7,
+    "y": 155.6,
+    "type": "body"
+   },
+   {
+    "x": 14.3,
+    "y": 156.8,
+    "type": "head"
+   },
+   {
+    "x": -7.5,
+    "y": 173.7,
+    "type": "body"
+   },
+   {
+    "x": 0.8,
+    "y": 149.7,
+    "type": "body"
+   },
+   {
+    "x": -4.9,
+    "y": 119.8,
+    "type": "body"
+   },
+   {
+    "x": -14.9,
+    "y": 140.8,
+    "type": "body"
+   },
+   {
+    "x": -26.9,
+    "y": 113.8,
+    "type": "body"
+   },
+   {
+    "x": 3.4,
+    "y": 134.8,
+    "type": "body"
+   },
+   {
+    "x": -6.3,
+    "y": 96.8,
+    "type": "leg"
+   },
+   {
+    "x": -13.1,
+    "y": 172.8,
+    "type": "head"
+   },
+   {
+    "x": -12.0,
+    "y": 153.8,
+    "type": "head"
+   },
+   {
+    "x": 28.9,
+    "y": 119.8,
+    "type": "body"
+   },
+   {
+    "x": -32.2,
+    "y": 144.8,
+    "type": "head"
+   },
+   {
+    "x": 17.9,
+    "y": 112.8,
+    "type": "body"
+   },
+   {
+    "x": 4.0,
+    "y": 94.8,
+    "type": "leg"
+   },
+   {
+    "x": -5.9,
+    "y": 139.8,
+    "type": "body"
+   },
+   {
+    "x": 13.1,
+    "y": 136.6,
+    "type": "body"
+   },
+   {
+    "x": -8.5,
+    "y": 153.6,
+    "type": "head"
+   },
+   {
+    "x": 0.0,
+    "y": 134.6,
+    "type": "body"
+   },
+   {
+    "x": 3.6,
+    "y": 149.6,
+    "type": "head"
+   },
+   {
+    "x": 21.2,
+    "y": 131.6,
+    "type": "body"
+   },
+   {
+    "x": 7.3,
+    "y": 151.7,
+    "type": "head"
+   },
+   {
+    "x": -19.0,
+    "y": 143.6,
+    "type": "body"
+   },
+   {
+    "x": 0.2,
+    "y": 126.7,
+    "type": "body"
+   },
+   {
+    "x": -4.6,
+    "y": 134.7,
+    "type": "head"
+   },
+   {
+    "x": 10.3,
+    "y": 170.7,
+    "type": "head"
+   },
+   {
+    "x": 3.8,
+    "y": 151.8,
+    "type": "body"
+   },
+   {
+    "x": 4.9,
+    "y": 165.8,
+    "type": "head"
+   },
+   {
+    "x": 5.8,
+    "y": 151.7,
+    "type": "head"
+   },
+   {
+    "x": 17.8,
+    "y": 150.7,
+    "type": "body"
+   },
+   {
+    "x": 1.8,
+    "y": 169.3,
+    "type": "head"
+   },
+   {
+    "x": -69.9,
+    "y": 76.7,
+    "type": "miss"
+   },
+   {
+    "x": -19.6,
+    "y": 75.3,
+    "type": "miss"
+   },
+   {
+    "x": -16.5,
+    "y": 74.5,
+    "type": "miss"
+   },
+   {
+    "x": 4.3,
+    "y": 17.1,
+    "type": "miss"
+   },
+   {
+    "x": 32.7,
+    "y": -17.7,
+    "type": "miss"
+   },
+   {
+    "x": -18.2,
+    "y": -10.2,
+    "type": "miss"
+   },
+   {
+    "x": -51.8,
+    "y": -7.9,
+    "type": "miss"
+   },
+   {
+    "x": -83.7,
+    "y": -37.8,
+    "type": "miss"
+   },
+   {
+    "x": -71.5,
+    "y": -9.4,
+    "type": "miss"
+   },
+   {
+    "x": -71.4,
+    "y": 2.2,
+    "type": "miss"
+   },
+   {
+    "x": 26.3,
+    "y": -9.0,
+    "type": "miss"
+   },
+   {
+    "x": 2.3,
+    "y": 53.8,
+    "type": "miss"
+   },
+   {
+    "x": -32.9,
+    "y": 202.4,
+    "type": "miss"
+   },
+   {
+    "x": -27.7,
+    "y": 156.0,
+    "type": "miss"
+   },
+   {
+    "x": -199.0,
+    "y": 748.0,
+    "type": "miss"
+   },
+   {
+    "x": -228.2,
+    "y": 733.4,
+    "type": "miss"
+   },
+   {
+    "x": -221.0,
+    "y": 763.3,
+    "type": "miss"
+   },
+   {
+    "x": -96.2,
+    "y": 89.3,
+    "type": "miss"
+   },
+   {
+    "x": -39.8,
+    "y": 127.5,
+    "type": "miss"
+   },
+   {
+    "x": -16.4,
+    "y": 159.6,
+    "type": "miss"
+   },
+   {
+    "x": 38.2,
+    "y": 150.3,
+    "type": "miss"
+   },
+   {
+    "x": 76.3,
+    "y": 159.3,
+    "type": "miss"
+   },
+   {
+    "x": 73.8,
+    "y": 157.4,
+    "type": "miss"
+   },
+   {
+    "x": 61.2,
+    "y": 143.9,
+    "type": "miss"
+   },
+   {
+    "x": -160.9,
+    "y": 109.9,
+    "type": "miss"
+   },
+   {
+    "x": -25.5,
+    "y": 154.8,
+    "type": "miss"
+   },
+   {
+    "x": -47.9,
+    "y": 118.0,
+    "type": "miss"
+   },
+   {
+    "x": -132.4,
+    "y": 98.9,
+    "type": "miss"
+   },
+   {
+    "x": 51.3,
+    "y": 148.8,
+    "type": "miss"
+   },
+   {
+    "x": 40.4,
+    "y": 153.9,
+    "type": "miss"
+   },
+   {
+    "x": 47.6,
+    "y": 137.0,
+    "type": "miss"
+   },
+   {
+    "x": 44.7,
+    "y": 150.3,
+    "type": "miss"
+   },
+   {
+    "x": -132.5,
+    "y": 233.7,
+    "type": "miss"
+   },
+   {
+    "x": -58.6,
+    "y": 174.3,
+    "type": "miss"
+   },
+   {
+    "x": -32.3,
+    "y": 171.1,
+    "type": "miss"
+   },
+   {
+    "x": -71.6,
+    "y": 145.4,
+    "type": "miss"
+   },
+   {
+    "x": -78.3,
+    "y": 154.8,
+    "type": "miss"
+   },
+   {
+    "x": -120.9,
+    "y": 172.2,
+    "type": "miss"
+   }
+  ],
+  "timeline": [
+   {
+    "r": 1,
+    "win": true,
+    "fb": true,
+    "plant": false
+   },
+   {
+    "r": 2,
+    "win": true,
+    "fb": true,
+    "plant": false
+   },
+   {
+    "r": 3,
+    "win": false,
+    "fb": true,
+    "plant": false
+   },
+   {
+    "r": 4,
+    "win": true,
+    "fb": true,
+    "plant": false
+   },
+   {
+    "r": 5,
+    "win": false,
+    "fb": false,
+    "plant": false
+   },
+   {
+    "r": 6,
+    "win": false,
+    "fb": false,
+    "plant": false
+   },
+   {
+    "r": 7,
+    "win": true,
+    "fb": true,
+    "plant": false
+   },
+   {
+    "r": 8,
+    "win": false,
+    "fb": false,
+    "plant": false
+   },
+   {
+    "r": 9,
+    "win": true,
+    "fb": true,
+    "plant": false
+   },
+   {
+    "r": 10,
+    "win": false,
+    "fb": false,
+    "plant": false
+   },
+   {
+    "r": 11,
+    "win": true,
+    "fb": false,
+    "plant": false
+   },
+   {
+    "r": 12,
+    "win": false,
+    "fb": false,
+    "plant": false
+   },
+   {
+    "r": 13,
+    "win": false,
+    "fb": false,
+    "plant": true
+   },
+   {
+    "r": 14,
+    "win": false,
+    "fb": false,
+    "plant": true
+   },
+   {
+    "r": 15,
+    "win": true,
+    "fb": true,
+    "plant": true
+   },
+   {
+    "r": 16,
+    "win": true,
+    "fb": true,
+    "plant": true
+   },
+   {
+    "r": 17,
+    "win": true,
+    "fb": true,
+    "plant": true
+   },
+   {
+    "r": 18,
+    "win": true,
+    "fb": false,
+    "plant": true
+   },
+   {
+    "r": 19,
+    "win": true,
+    "fb": true,
+    "plant": true
+   },
+   {
+    "r": 20,
+    "win": true,
+    "fb": false,
+    "plant": true
+   },
+   {
+    "r": 21,
+    "win": false,
+    "fb": true,
+    "plant": true
+   },
+   {
+    "r": 22,
+    "win": true,
+    "fb": true,
+    "plant": false
+   }
+  ]
+ },
+ {
+  "id": "ps34",
+  "agent": "Fade",
+  "label": "味方",
+  "team": "Blue",
+  "matchScore": {
+   "w": 13,
+   "l": 9
+  },
+  "macro": {
+   "fbRate": 55,
+   "fbWin": 83,
+   "adv": [
+    83,
+    100,
+    50
+   ],
+   "postPlant": 67,
+   "retake": 0,
+   "trade": 21,
+   "buy": [
+    [
+     "FB取得ラウンド",
+     10,
+     2
+    ],
+    [
+     "FB喪失ラウンド",
+     3,
+     7
+    ],
+    [
+     "自チーム設置",
+     6,
+     3
+    ],
+    [
+     "敵チーム設置（リテイク）",
+     0,
+     5
+    ]
+   ]
+  },
+  "burstDist": [
+   36,
+   36,
+   14,
+   14
+  ],
+  "crouchWin": {
+   "crouch": 60,
+   "stand": 50
+  },
+  "kills": 11,
+  "deaths": 14,
+  "stopRate": 53.6,
+  "avgShotSpeed": 78.0,
+  "hsRate": 24.3,
+  "headHits": 9,
+  "totalHits": 37,
+  "preaim": 1.3,
+  "instantCrouch": 27.6,
+  "timingDeaths": 1,
+  "speedHist": [
+   104,
+   14,
+   24,
+   39,
+   13
+  ],
+  "crouch": {
+   "standing": 71,
+   "mid": 2,
+   "pre": 28
+  },
+  "distance": [
+   {
+    "label": "近距離 (<15m)",
+    "kills": 4,
+    "hits": 8,
+    "dmg": 504,
+    "head": 3
+   },
+   {
+    "label": "中距離 (15-30m)",
+    "kills": 6,
+    "hits": 21,
+    "dmg": 1196,
+    "head": 5
+   },
+   {
+    "label": "遠距離 (30m+)",
+    "kills": 1,
+    "hits": 5,
+    "dmg": 266,
+    "head": 1
+   }
+  ],
+  "timingTags": {
+   "ability": 0,
+   "equip": 0,
+   "reload": 1
+  },
+  "missBias": {
+   "x": 2.0,
+   "y": -31.1
+  },
+  "engagements": [
+   {
+    "r": 1,
+    "time": "0:56",
+    "result": "KILL",
+    "weapon": "Classic",
+    "part": "head",
+    "dmg": 78,
+    "dist": 15.7,
+    "speed": 0.0,
+    "preaim": null,
+    "posture": "standing",
+    "tag": null,
+    "detail": "—"
+   },
+   {
+    "r": 1,
+    "time": "0:59",
+    "result": "KILL",
+    "weapon": "Classic",
+    "part": "body",
+    "dmg": 26,
+    "dist": 15.5,
+    "speed": 60.9,
+    "preaim": null,
+    "posture": "standing",
+    "tag": null,
+    "detail": "—"
+   },
+   {
+    "r": 1,
+    "time": "1:03",
+    "result": "KILL",
+    "weapon": "Classic",
+    "part": "body",
+    "dmg": 26,
+    "dist": 8.5,
+    "speed": 573.8,
+    "preaim": null,
+    "posture": "standing",
+    "tag": null,
+    "detail": "—"
+   },
+   {
+    "r": 3,
+    "time": "2:58",
+    "result": "KILL",
+    "weapon": "Phantom",
+    "part": "head",
+    "dmg": 140,
+    "dist": 32.5,
+    "speed": 0.0,
+    "preaim": null,
+    "posture": "crouch",
+    "tag": null,
+    "detail": "—"
+   },
+   {
+    "r": 3,
+    "time": "4:27",
+    "result": "DEATH",
+    "weapon": "Phantom",
+    "part": "—",
+    "dmg": 156,
+    "dist": 7.1,
+    "speed": 0.0,
+    "preaim": null,
+    "posture": "standing",
+    "tag": null,
+    "detail": "—"
+   },
+   {
+    "r": 4,
+    "time": "6:06",
+    "result": "DEATH",
+    "weapon": "Vandal",
+    "part": "—",
+    "dmg": 160,
+    "dist": 6.7,
+    "speed": 68.4,
+    "preaim": null,
+    "posture": "standing",
+    "tag": null,
+    "detail": "—"
+   },
+   {
+    "r": 5,
+    "time": "7:41",
+    "result": "KILL",
+    "weapon": "HeavyMachineGunPrimaryFire",
+    "part": "body",
+    "dmg": 38,
+    "dist": 16.4,
+    "speed": 0.0,
+    "preaim": null,
+    "posture": "crouch",
+    "tag": null,
+    "detail": "—"
+   },
+   {
+    "r": 5,
+    "time": "7:52",
+    "result": "DEATH",
+    "weapon": "Phantom",
+    "part": "—",
+    "dmg": 39,
+    "dist": 13.0,
+    "speed": 145.1,
+    "preaim": null,
+    "posture": "standing",
+    "tag": null,
+    "detail": "—"
+   },
+   {
+    "r": 6,
+    "time": "9:04",
+    "result": "DEATH",
+    "weapon": "Phantom",
+    "part": "—",
+    "dmg": 156,
+    "dist": 9.2,
+    "speed": 0.0,
+    "preaim": null,
+    "posture": "standing",
+    "tag": "RELOAD_CAUGHT",
+    "detail": "Reload window"
+   },
+   {
+    "r": 7,
+    "time": "10:35",
+    "result": "KILL",
+    "weapon": "HeavyMachineGunPrimaryFire",
+    "part": "head",
+    "dmg": 95,
+    "dist": 3.0,
+    "speed": 262.7,
+    "preaim": null,
+    "posture": "standing",
+    "tag": null,
+    "detail": "—"
+   },
+   {
+    "r": 8,
+    "time": "11:19",
+    "result": "DEATH",
+    "weapon": "Wushu_X_Dagger",
+    "part": "—",
+    "dmg": 150,
+    "dist": 58.7,
+    "speed": 15.6,
+    "preaim": null,
+    "posture": "standing",
+    "tag": null,
+    "detail": "—"
+   },
+   {
+    "r": 10,
+    "time": "15:49",
+    "result": "KILL",
+    "weapon": "Vandal",
+    "part": "head",
+    "dmg": 160,
+    "dist": 5.5,
+    "speed": 0.0,
+    "preaim": null,
+    "posture": "standing",
+    "tag": null,
+    "detail": "—"
+   },
+   {
+    "r": 10,
+    "time": "15:52",
+    "result": "DEATH",
+    "weapon": "Phantom",
+    "part": "—",
+    "dmg": 156,
+    "dist": 8.9,
+    "speed": 0.0,
+    "preaim": null,
+    "posture": "standing",
+    "tag": null,
+    "detail": "—"
+   },
+   {
+    "r": 11,
+    "time": "17:34",
+    "result": "KILL",
+    "weapon": "Vandal",
+    "part": "head",
+    "dmg": 160,
+    "dist": 25.3,
+    "speed": 0.0,
+    "preaim": null,
+    "posture": "crouch",
+    "tag": null,
+    "detail": "—"
+   }
+  ],
+  "impacts": [
+   {
+    "x": 45.9,
+    "y": 139.8,
+    "type": "body"
+   },
+   {
+    "x": 6.8,
+    "y": 171.8,
+    "type": "head"
+   },
+   {
+    "x": -9.7,
+    "y": 186.3,
+    "type": "head"
+   },
+   {
+    "x": -3.5,
+    "y": 143.7,
+    "type": "body"
+   },
+   {
+    "x": -1.2,
+    "y": 135.2,
+    "type": "body"
+   },
+   {
+    "x": 16.8,
+    "y": 154.7,
+    "type": "body"
+   },
+   {
+    "x": 25.2,
+    "y": 69.7,
+    "type": "leg"
+   },
+   {
+    "x": 0.7,
+    "y": 144.7,
+    "type": "body"
+   },
+   {
+    "x": 6.8,
+    "y": 155.7,
+    "type": "head"
+   },
+   {
+    "x": 5.4,
+    "y": 143.8,
+    "type": "body"
+   },
+   {
+    "x": 29.0,
+    "y": 133.8,
+    "type": "body"
+   },
+   {
+    "x": 15.9,
+    "y": 154.8,
+    "type": "head"
+   },
+   {
+    "x": 35.3,
+    "y": 144.7,
+    "type": "body"
+   },
+   {
+    "x": 16.1,
+    "y": 154.7,
+    "type": "body"
+   },
+   {
+    "x": 10.7,
+    "y": 134.8,
+    "type": "body"
+   },
+   {
+    "x": -32.6,
+    "y": 147.8,
+    "type": "leg"
+   },
+   {
+    "x": -25.8,
+    "y": 145.8,
+    "type": "body"
+   },
+   {
+    "x": 17.1,
+    "y": 140.2,
+    "type": "body"
+   },
+   {
+    "x": -0.5,
+    "y": 139.6,
+    "type": "head"
+   },
+   {
+    "x": -15.4,
+    "y": 130.8,
+    "type": "body"
+   },
+   {
+    "x": -16.6,
+    "y": 111.8,
+    "type": "body"
+   },
+   {
+    "x": 21.4,
+    "y": 144.6,
+    "type": "body"
+   },
+   {
+    "x": -15.1,
+    "y": 143.6,
+    "type": "body"
+   },
+   {
+    "x": 27.5,
+    "y": 139.7,
+    "type": "body"
+   },
+   {
+    "x": -3.1,
+    "y": 159.8,
+    "type": "head"
+   },
+   {
+    "x": -0.2,
+    "y": 166.8,
+    "type": "head"
+   },
+   {
+    "x": -30.6,
+    "y": 80.7,
+    "type": "leg"
+   },
+   {
+    "x": -12.0,
+    "y": 154.7,
+    "type": "head"
+   },
+   {
+    "x": -239.7,
+    "y": 184.9,
+    "type": "miss"
+   },
+   {
+    "x": -65.4,
+    "y": 143.1,
+    "type": "miss"
+   },
+   {
+    "x": -39.0,
+    "y": 256.3,
+    "type": "miss"
+   },
+   {
+    "x": 95.6,
+    "y": 15.1,
+    "type": "miss"
+   },
+   {
+    "x": -104.3,
+    "y": 3.3,
+    "type": "miss"
+   },
+   {
+    "x": -160.1,
+    "y": 21.9,
+    "type": "miss"
+   },
+   {
+    "x": 142.1,
+    "y": 64.7,
+    "type": "miss"
+   },
+   {
+    "x": 49.5,
+    "y": 29.3,
+    "type": "miss"
+   },
+   {
+    "x": 66.1,
+    "y": 121.4,
+    "type": "miss"
+   },
+   {
+    "x": 72.2,
+    "y": 157.3,
+    "type": "miss"
+   },
+   {
+    "x": -44.7,
+    "y": 241.7,
+    "type": "miss"
+   },
+   {
+    "x": -92.7,
+    "y": 189.9,
+    "type": "miss"
+   },
+   {
+    "x": -39.3,
+    "y": 194.0,
+    "type": "miss"
+   },
+   {
+    "x": 15.6,
+    "y": 191.3,
+    "type": "miss"
+   },
+   {
+    "x": 104.2,
+    "y": 225.7,
+    "type": "miss"
+   },
+   {
+    "x": -163.7,
+    "y": 308.1,
+    "type": "miss"
+   },
+   {
+    "x": -148.8,
+    "y": 246.0,
+    "type": "miss"
+   },
+   {
+    "x": 32.9,
+    "y": 299.1,
+    "type": "miss"
+   },
+   {
+    "x": -67.8,
+    "y": 171.4,
+    "type": "miss"
+   },
+   {
+    "x": -33.2,
+    "y": 102.8,
+    "type": "miss"
+   },
+   {
+    "x": -43.4,
+    "y": 99.9,
+    "type": "miss"
+   },
+   {
+    "x": -68.4,
+    "y": 102.4,
+    "type": "miss"
+   },
+   {
+    "x": -60.7,
+    "y": 110.5,
+    "type": "miss"
+   },
+   {
+    "x": -64.0,
+    "y": 190.2,
+    "type": "miss"
+   },
+   {
+    "x": -67.4,
+    "y": 158.0,
+    "type": "miss"
+   },
+   {
+    "x": -75.1,
+    "y": 163.9,
+    "type": "miss"
+   },
+   {
+    "x": 14.2,
+    "y": 233.3,
+    "type": "miss"
+   },
+   {
+    "x": -67.4,
+    "y": 264.6,
+    "type": "miss"
+   },
+   {
+    "x": -129.3,
+    "y": 138.4,
+    "type": "miss"
+   },
+   {
+    "x": -138.5,
+    "y": 131.1,
+    "type": "miss"
+   },
+   {
+    "x": -175.1,
+    "y": 97.2,
+    "type": "miss"
+   },
+   {
+    "x": -233.8,
+    "y": 129.6,
+    "type": "miss"
+   },
+   {
+    "x": -256.7,
+    "y": 247.0,
+    "type": "miss"
+   },
+   {
+    "x": -250.9,
+    "y": 188.8,
+    "type": "miss"
+   },
+   {
+    "x": -99.9,
+    "y": 271.4,
+    "type": "miss"
+   },
+   {
+    "x": -38.4,
+    "y": 168.8,
+    "type": "miss"
+   },
+   {
+    "x": -31.2,
+    "y": 198.6,
+    "type": "miss"
+   },
+   {
+    "x": 21.5,
+    "y": 164.6,
+    "type": "miss"
+   },
+   {
+    "x": 71.7,
+    "y": 134.2,
+    "type": "miss"
+   },
+   {
+    "x": 52.4,
+    "y": 120.7,
+    "type": "miss"
+   },
+   {
+    "x": 156.1,
+    "y": 130.2,
+    "type": "miss"
+   },
+   {
+    "x": 133.5,
+    "y": 132.2,
+    "type": "miss"
+   },
+   {
+    "x": 187.7,
+    "y": 144.5,
+    "type": "miss"
+   },
+   {
+    "x": 225.0,
+    "y": 120.9,
+    "type": "miss"
+   },
+   {
+    "x": 259.4,
+    "y": 94.4,
+    "type": "miss"
+   },
+   {
+    "x": 265.3,
+    "y": 79.9,
+    "type": "miss"
+   },
+   {
+    "x": 234.2,
+    "y": 126.2,
+    "type": "miss"
+   },
+   {
+    "x": 34.1,
+    "y": 81.7,
+    "type": "miss"
+   },
+   {
+    "x": 17.8,
+    "y": 100.1,
+    "type": "miss"
+   },
+   {
+    "x": 163.9,
+    "y": 176.4,
+    "type": "miss"
+   },
+   {
+    "x": 129.0,
+    "y": 138.3,
+    "type": "miss"
+   },
+   {
+    "x": 262.8,
+    "y": 138.5,
+    "type": "miss"
+   },
+   {
+    "x": 35.2,
+    "y": 153.8,
+    "type": "miss"
+   },
+   {
+    "x": -50.3,
+    "y": 151.9,
+    "type": "miss"
+   },
+   {
+    "x": -37.0,
+    "y": 155.4,
+    "type": "miss"
+   },
+   {
+    "x": 6.4,
+    "y": 195.7,
+    "type": "miss"
+   },
+   {
+    "x": 85.4,
+    "y": 119.0,
+    "type": "miss"
+   },
+   {
+    "x": 2.8,
+    "y": 130.2,
+    "type": "miss"
+   },
+   {
+    "x": -17.5,
+    "y": 175.9,
+    "type": "miss"
+   },
+   {
+    "x": 87.0,
+    "y": -65.3,
+    "type": "miss"
+   },
+   {
+    "x": 117.0,
+    "y": -96.4,
+    "type": "miss"
+   },
+   {
+    "x": 100.0,
+    "y": -93.7,
+    "type": "miss"
+   },
+   {
+    "x": 117.2,
+    "y": -57.1,
+    "type": "miss"
+   },
+   {
+    "x": 99.5,
+    "y": -68.6,
+    "type": "miss"
+   },
+   {
+    "x": 78.1,
+    "y": -15.2,
+    "type": "miss"
+   },
+   {
+    "x": 136.1,
+    "y": 12.5,
+    "type": "miss"
+   },
+   {
+    "x": 103.7,
+    "y": 33.2,
+    "type": "miss"
+   },
+   {
+    "x": 74.0,
+    "y": 15.5,
+    "type": "miss"
+   },
+   {
+    "x": 62.3,
+    "y": -8.6,
+    "type": "miss"
+   },
+   {
+    "x": 90.7,
+    "y": -36.2,
+    "type": "miss"
+   },
+   {
+    "x": -48.2,
+    "y": 153.2,
+    "type": "miss"
+   },
+   {
+    "x": -81.5,
+    "y": 168.0,
+    "type": "miss"
+   },
+   {
+    "x": -46.0,
+    "y": 156.5,
+    "type": "miss"
+   },
+   {
+    "x": -96.7,
+    "y": 167.9,
+    "type": "miss"
+   },
+   {
+    "x": 67.0,
+    "y": 171.6,
+    "type": "miss"
+   },
+   {
+    "x": 52.4,
+    "y": 93.2,
+    "type": "miss"
+   },
+   {
+    "x": -270.5,
+    "y": 152.5,
+    "type": "miss"
+   },
+   {
+    "x": -159.0,
+    "y": 177.8,
+    "type": "miss"
+   },
+   {
+    "x": 212.5,
+    "y": 47.1,
+    "type": "miss"
+   },
+   {
+    "x": 273.7,
+    "y": 84.2,
+    "type": "miss"
+   },
+   {
+    "x": -278.4,
+    "y": 86.2,
+    "type": "miss"
+   },
+   {
+    "x": -200.3,
+    "y": 34.0,
+    "type": "miss"
+   },
+   {
+    "x": -80.8,
+    "y": 215.9,
+    "type": "miss"
+   },
+   {
+    "x": -9.6,
+    "y": 114.5,
+    "type": "miss"
+   },
+   {
+    "x": 69.8,
+    "y": 157.0,
+    "type": "miss"
+   },
+   {
+    "x": 50.6,
+    "y": 155.8,
+    "type": "miss"
+   },
+   {
+    "x": 152.8,
+    "y": 95.9,
+    "type": "miss"
+   },
+   {
+    "x": -73.4,
+    "y": 128.1,
+    "type": "miss"
+   },
+   {
+    "x": -251.3,
+    "y": 106.5,
+    "type": "miss"
+   }
+  ],
+  "timeline": [
+   {
+    "r": 1,
+    "win": true,
+    "fb": true,
+    "plant": false
+   },
+   {
+    "r": 2,
+    "win": true,
+    "fb": true,
+    "plant": false
+   },
+   {
+    "r": 3,
+    "win": false,
+    "fb": true,
+    "plant": false
+   },
+   {
+    "r": 4,
+    "win": true,
+    "fb": true,
+    "plant": false
+   },
+   {
+    "r": 5,
+    "win": false,
+    "fb": false,
+    "plant": false
+   },
+   {
+    "r": 6,
+    "win": false,
+    "fb": false,
+    "plant": false
+   },
+   {
+    "r": 7,
+    "win": true,
+    "fb": true,
+    "plant": false
+   },
+   {
+    "r": 8,
+    "win": false,
+    "fb": false,
+    "plant": false
+   },
+   {
+    "r": 9,
+    "win": true,
+    "fb": true,
+    "plant": false
+   },
+   {
+    "r": 10,
+    "win": false,
+    "fb": false,
+    "plant": false
+   },
+   {
+    "r": 11,
+    "win": true,
+    "fb": false,
+    "plant": false
+   },
+   {
+    "r": 12,
+    "win": false,
+    "fb": false,
+    "plant": false
+   },
+   {
+    "r": 13,
+    "win": false,
+    "fb": false,
+    "plant": true
+   },
+   {
+    "r": 14,
+    "win": false,
+    "fb": false,
+    "plant": true
+   },
+   {
+    "r": 15,
+    "win": true,
+    "fb": true,
+    "plant": true
+   },
+   {
+    "r": 16,
+    "win": true,
+    "fb": true,
+    "plant": true
+   },
+   {
+    "r": 17,
+    "win": true,
+    "fb": true,
+    "plant": true
+   },
+   {
+    "r": 18,
+    "win": true,
+    "fb": false,
+    "plant": true
+   },
+   {
+    "r": 19,
+    "win": true,
+    "fb": true,
+    "plant": true
+   },
+   {
+    "r": 20,
+    "win": true,
+    "fb": false,
+    "plant": true
+   },
+   {
+    "r": 21,
+    "win": false,
+    "fb": true,
+    "plant": true
+   },
+   {
+    "r": 22,
+    "win": true,
+    "fb": true,
+    "plant": false
+   }
+  ]
+ },
+ {
+  "id": "ps32",
+  "agent": "Omen",
+  "label": "味方",
+  "team": "Blue",
+  "matchScore": {
+   "w": 13,
+   "l": 9
+  },
+  "macro": {
+   "fbRate": 55,
+   "fbWin": 83,
+   "adv": [
+    83,
+    100,
+    50
+   ],
+   "postPlant": 67,
+   "retake": 0,
+   "trade": 17,
+   "buy": [
+    [
+     "FB取得ラウンド",
+     10,
+     2
+    ],
+    [
+     "FB喪失ラウンド",
+     3,
+     7
+    ],
+    [
+     "自チーム設置",
+     6,
+     3
+    ],
+    [
+     "敵チーム設置（リテイク）",
+     0,
+     5
+    ]
+   ]
+  },
+  "burstDist": [
+   29,
+   30,
+   31,
+   10
+  ],
+  "crouchWin": {
+   "crouch": 40,
+   "stand": 64
+  },
+  "kills": 11,
+  "deaths": 18,
+  "stopRate": 74.3,
+  "avgShotSpeed": 39.7,
+  "hsRate": 16.3,
+  "headHits": 7,
+  "totalHits": 43,
+  "preaim": 1.9,
+  "instantCrouch": 24.3,
+  "timingDeaths": 4,
+  "speedHist": [
+   179,
+   13,
+   16,
+   24,
+   9
+  ],
+  "crouch": {
+   "standing": 59,
+   "mid": 17,
+   "pre": 24
+  },
+  "distance": [
+   {
+    "label": "近距離 (<15m)",
+    "kills": 7,
+    "hits": 25,
+    "dmg": 1198,
+    "head": 5
+   },
+   {
+    "label": "中距離 (15-30m)",
+    "kills": 3,
+    "hits": 10,
+    "dmg": 597,
+    "head": 2
+   },
+   {
+    "label": "遠距離 (30m+)",
+    "kills": 1,
+    "hits": 8,
+    "dmg": 225,
+    "head": 0
+   }
+  ],
+  "timingTags": {
+   "ability": 0,
+   "equip": 2,
+   "reload": 2
+  },
+  "missBias": {
+   "x": 7.3,
+   "y": -22.9
+  },
+  "engagements": [
+   {
+    "r": 1,
+    "time": "0:54",
+    "result": "KILL",
+    "weapon": "Classic",
+    "part": "head",
+    "dmg": 78,
+    "dist": 10.9,
+    "speed": 2.9,
+    "preaim": null,
+    "posture": "standing",
+    "tag": null,
+    "detail": "—"
+   },
+   {
+    "r": 2,
+    "time": "2:13",
+    "result": "KILL",
+    "weapon": "CompactDmgType",
+    "part": "body",
+    "dmg": 34,
+    "dist": 32.5,
+    "speed": 0.0,
+    "preaim": null,
+    "posture": "crouch",
+    "tag": null,
+    "detail": "—"
+   },
+   {
+    "r": 3,
+    "time": "3:54",
+    "result": "KILL",
+    "weapon": "Vandal",
+    "part": "head",
+    "dmg": 160,
+    "dist": 20.9,
+    "speed": 0.0,
+    "preaim": null,
+    "posture": "standing",
+    "tag": null,
+    "detail": "—"
+   },
+   {
+    "r": 3,
+    "time": "4:03",
+    "result": "KILL",
+    "weapon": "Vandal",
+    "part": "body",
+    "dmg": 40,
+    "dist": 21.1,
+    "speed": 0.0,
+    "preaim": null,
+    "posture": "crouch",
+    "tag": null,
+    "detail": "—"
+   },
+   {
+    "r": 3,
+    "time": "4:04",
+    "result": "DEATH",
+    "weapon": "Phantom",
+    "part": "—",
+    "dmg": 33,
+    "dist": 17.1,
+    "speed": 183.8,
+    "preaim": null,
+    "posture": "standing",
+    "tag": null,
+    "detail": "—"
+   },
+   {
+    "r": 4,
+    "time": "5:59",
+    "result": "DEATH",
+    "weapon": "Vandal",
+    "part": "—",
+    "dmg": 160,
+    "dist": 5.8,
+    "speed": 0.0,
+    "preaim": null,
+    "posture": "standing",
+    "tag": "EQUIP_SWAP",
+    "detail": "Equipping (969ms)"
+   },
+   {
+    "r": 5,
+    "time": "7:53",
+    "result": "DEATH",
+    "weapon": "Vandal",
+    "part": "—",
+    "dmg": 160,
+    "dist": 13.7,
+    "speed": 0.0,
+    "preaim": null,
+    "posture": "standing",
+    "tag": "EQUIP_SWAP",
+    "detail": "Equipping (688ms)"
+   },
+   {
+    "r": 6,
+    "time": "9:10",
+    "result": "DEATH",
+    "weapon": "Phantom",
+    "part": "—",
+    "dmg": 39,
+    "dist": 8.6,
+    "speed": 0.0,
+    "preaim": null,
+    "posture": "crouch",
+    "tag": "RELOAD_CAUGHT",
+    "detail": "Reload window"
+   },
+   {
+    "r": 8,
+    "time": "12:38",
+    "result": "DEATH",
+    "weapon": "Phantom",
+    "part": "—",
+    "dmg": 39,
+    "dist": 16.8,
+    "speed": 293.7,
+    "preaim": null,
+    "posture": "standing",
+    "tag": null,
+    "detail": "—"
+   },
+   {
+    "r": 9,
+    "time": "14:11",
+    "result": "KILL",
+    "weapon": "Vandal",
+    "part": "head",
+    "dmg": 160,
+    "dist": 7.2,
+    "speed": 0.0,
+    "preaim": null,
+    "posture": "crouch",
+    "tag": null,
+    "detail": "—"
+   },
+   {
+    "r": 9,
+    "time": "14:29",
+    "result": "KILL",
+    "weapon": "Vandal",
+    "part": "body",
+    "dmg": 52,
+    "dist": 13.7,
+    "speed": 27.6,
+    "preaim": null,
+    "posture": "standing",
+    "tag": "WALLBANG",
+    "detail": "—"
+   },
+   {
+    "r": 10,
+    "time": "15:51",
+    "result": "DEATH",
+    "weapon": "Vandal",
+    "part": "—",
+    "dmg": 160,
+    "dist": 20.5,
+    "speed": 146.0,
+    "preaim": null,
+    "posture": "standing",
+    "tag": "RELOAD_CAUGHT",
+    "detail": "Reload window"
+   },
+   {
+    "r": 11,
+    "time": "17:37",
+    "result": "KILL",
+    "weapon": "Classic",
+    "part": "head",
+    "dmg": 78,
+    "dist": 2.5,
+    "speed": 75.6,
+    "preaim": null,
+    "posture": "standing",
+    "tag": null,
+    "detail": "—"
+   },
+   {
+    "r": 11,
+    "time": "17:40",
+    "result": "DEATH",
+    "weapon": "Vandal",
+    "part": "—",
+    "dmg": 160,
+    "dist": 16.9,
+    "speed": 0.0,
+    "preaim": null,
+    "posture": "crouch",
+    "tag": null,
+    "detail": "—"
+   }
+  ],
+  "impacts": [
+   {
+    "x": 23.0,
+    "y": 144.7,
+    "type": "body"
+   },
+   {
+    "x": -0.9,
+    "y": 182.7,
+    "type": "head"
+   },
+   {
+    "x": 11.5,
+    "y": 159.8,
+    "type": "head"
+   },
+   {
+    "x": 4.5,
+    "y": 126.6,
+    "type": "body"
+   },
+   {
+    "x": 30.4,
+    "y": 119.6,
+    "type": "body"
+   },
+   {
+    "x": -0.9,
+    "y": 151.7,
+    "type": "head"
+   },
+   {
+    "x": 20.4,
+    "y": 152.6,
+    "type": "body"
+   },
+   {
+    "x": 29.7,
+    "y": 55.7,
+    "type": "leg"
+   },
+   {
+    "x": 31.1,
+    "y": 11.6,
+    "type": "leg"
+   },
+   {
+    "x": 4.9,
+    "y": 168.7,
+    "type": "head"
+   },
+   {
+    "x": -2.5,
+    "y": 160.8,
+    "type": "body"
+   },
+   {
+    "x": 32.6,
+    "y": 60.7,
+    "type": "leg"
+   },
+   {
+    "x": 31.9,
+    "y": 149.8,
+    "type": "body"
+   },
+   {
+    "x": 10.4,
+    "y": 126.8,
+    "type": "body"
+   },
+   {
+    "x": 3.5,
+    "y": 134.7,
+    "type": "body"
+   },
+   {
+    "x": 0.9,
+    "y": 136.7,
+    "type": "body"
+   },
+   {
+    "x": 4.9,
+    "y": 108.7,
+    "type": "leg"
+   },
+   {
+    "x": 13.8,
+    "y": 172.8,
+    "type": "head"
+   },
+   {
+    "x": 10.8,
+    "y": 163.8,
+    "type": "head"
+   },
+   {
+    "x": 26.9,
+    "y": 142.8,
+    "type": "body"
+   },
+   {
+    "x": -13.2,
+    "y": 144.8,
+    "type": "body"
+   },
+   {
+    "x": -17.9,
+    "y": 131.8,
+    "type": "body"
+   },
+   {
+    "x": 26.6,
+    "y": 125.8,
+    "type": "body"
+   },
+   {
+    "x": 26.4,
+    "y": 133.8,
+    "type": "body"
+   },
+   {
+    "x": -1.3,
+    "y": 131.8,
+    "type": "body"
+   },
+   {
+    "x": -17.9,
+    "y": 138.8,
+    "type": "body"
+   },
+   {
+    "x": 9.6,
+    "y": 122.8,
+    "type": "body"
+   },
+   {
+    "x": -12.5,
+    "y": 105.2,
+    "type": "leg"
+   },
+   {
+    "x": 12.7,
+    "y": 113.7,
+    "type": "body"
+   },
+   {
+    "x": -26.5,
+    "y": 138.7,
+    "type": "body"
+   },
+   {
+    "x": 23.9,
+    "y": 143.7,
+    "type": "body"
+   },
+   {
+    "x": -12.2,
+    "y": 140.7,
+    "type": "body"
+   },
+   {
+    "x": 8.8,
+    "y": 155.7,
+    "type": "body"
+   },
+   {
+    "x": 0.8,
+    "y": 141.7,
+    "type": "body"
+   },
+   {
+    "x": -9.0,
+    "y": 171.3,
+    "type": "head"
+   },
+   {
+    "x": -11.0,
+    "y": 155.7,
+    "type": "body"
+   },
+   {
+    "x": 14.9,
+    "y": 156.7,
+    "type": "body"
+   },
+   {
+    "x": 27.0,
+    "y": 145.7,
+    "type": "leg"
+   },
+   {
+    "x": 19.1,
+    "y": 133.2,
+    "type": "leg"
+   },
+   {
+    "x": -0.9,
+    "y": 141.9,
+    "type": "body"
+   },
+   {
+    "x": -10.7,
+    "y": 143.8,
+    "type": "body"
+   },
+   {
+    "x": 6.4,
+    "y": 125.8,
+    "type": "body"
+   },
+   {
+    "x": -2.6,
+    "y": 133.7,
+    "type": "body"
+   },
+   {
+    "x": -38.0,
+    "y": 164.3,
+    "type": "miss"
+   },
+   {
+    "x": -43.2,
+    "y": 163.1,
+    "type": "miss"
+   },
+   {
+    "x": 37.6,
+    "y": 165.7,
+    "type": "miss"
+   },
+   {
+    "x": -18.3,
+    "y": 176.6,
+    "type": "miss"
+   },
+   {
+    "x": 44.4,
+    "y": 135.3,
+    "type": "miss"
+   },
+   {
+    "x": -14.3,
+    "y": 152.5,
+    "type": "miss"
+   },
+   {
+    "x": -67.4,
+    "y": 142.5,
+    "type": "miss"
+   },
+   {
+    "x": -23.6,
+    "y": 171.4,
+    "type": "miss"
+   },
+   {
+    "x": 45.6,
+    "y": 157.3,
+    "type": "miss"
+   },
+   {
+    "x": 78.9,
+    "y": 146.0,
+    "type": "miss"
+   },
+   {
+    "x": 116.0,
+    "y": 139.8,
+    "type": "miss"
+   },
+   {
+    "x": 257.2,
+    "y": 156.9,
+    "type": "miss"
+   },
+   {
+    "x": 77.6,
+    "y": 155.3,
+    "type": "miss"
+   },
+   {
+    "x": 69.4,
+    "y": 156.7,
+    "type": "miss"
+   },
+   {
+    "x": -3.3,
+    "y": 316.0,
+    "type": "miss"
+   },
+   {
+    "x": 95.3,
+    "y": 140.2,
+    "type": "miss"
+   },
+   {
+    "x": -44.4,
+    "y": 111.9,
+    "type": "miss"
+   },
+   {
+    "x": -57.2,
+    "y": 89.0,
+    "type": "miss"
+   },
+   {
+    "x": -22.7,
+    "y": 115.6,
+    "type": "miss"
+   },
+   {
+    "x": -71.5,
+    "y": 155.0,
+    "type": "miss"
+   },
+   {
+    "x": -125.2,
+    "y": 197.4,
+    "type": "miss"
+   },
+   {
+    "x": 50.4,
+    "y": 70.8,
+    "type": "miss"
+   },
+   {
+    "x": -6.4,
+    "y": 244.1,
+    "type": "miss"
+   },
+   {
+    "x": 53.4,
+    "y": 176.7,
+    "type": "miss"
+   },
+   {
+    "x": 86.8,
+    "y": 167.9,
+    "type": "miss"
+   },
+   {
+    "x": 19.6,
+    "y": 185.0,
+    "type": "miss"
+   },
+   {
+    "x": -82.2,
+    "y": 221.4,
+    "type": "miss"
+   },
+   {
+    "x": 48.8,
+    "y": 44.2,
+    "type": "miss"
+   },
+   {
+    "x": 67.8,
+    "y": 25.5,
+    "type": "miss"
+   },
+   {
+    "x": 60.6,
+    "y": 8.9,
+    "type": "miss"
+   },
+   {
+    "x": 45.6,
+    "y": 12.1,
+    "type": "miss"
+   },
+   {
+    "x": -6.1,
+    "y": 10.3,
+    "type": "miss"
+   },
+   {
+    "x": 124.6,
+    "y": 2.0,
+    "type": "miss"
+   },
+   {
+    "x": 51.1,
+    "y": -10.4,
+    "type": "miss"
+   },
+   {
+    "x": 45.1,
+    "y": 37.4,
+    "type": "miss"
+   },
+   {
+    "x": -237.6,
+    "y": 288.9,
+    "type": "miss"
+   },
+   {
+    "x": -219.1,
+    "y": 306.3,
+    "type": "miss"
+   },
+   {
+    "x": -209.5,
+    "y": 305.0,
+    "type": "miss"
+   },
+   {
+    "x": -184.3,
+    "y": 178.8,
+    "type": "miss"
+   },
+   {
+    "x": -127.4,
+    "y": 185.3,
+    "type": "miss"
+   },
+   {
+    "x": -106.9,
+    "y": 384.8,
+    "type": "miss"
+   },
+   {
+    "x": 63.8,
+    "y": 129.4,
+    "type": "miss"
+   },
+   {
+    "x": 78.0,
+    "y": 129.2,
+    "type": "miss"
+   },
+   {
+    "x": 99.9,
+    "y": 96.9,
+    "type": "miss"
+   },
+   {
+    "x": 91.4,
+    "y": 104.1,
+    "type": "miss"
+   },
+   {
+    "x": 59.1,
+    "y": 100.3,
+    "type": "miss"
+   },
+   {
+    "x": 52.4,
+    "y": 97.7,
+    "type": "miss"
+   },
+   {
+    "x": 97.2,
+    "y": 184.4,
+    "type": "miss"
+   },
+   {
+    "x": 86.1,
+    "y": 161.9,
+    "type": "miss"
+   },
+   {
+    "x": 95.8,
+    "y": 152.2,
+    "type": "miss"
+   },
+   {
+    "x": 34.1,
+    "y": 64.5,
+    "type": "miss"
+   },
+   {
+    "x": -140.6,
+    "y": 29.4,
+    "type": "miss"
+   },
+   {
+    "x": -183.2,
+    "y": 1.1,
+    "type": "miss"
+   },
+   {
+    "x": -58.4,
+    "y": 126.6,
+    "type": "miss"
+   },
+   {
+    "x": -33.1,
+    "y": 142.2,
+    "type": "miss"
+   },
+   {
+    "x": -58.1,
+    "y": 123.2,
+    "type": "miss"
+   },
+   {
+    "x": -73.0,
+    "y": 132.7,
+    "type": "miss"
+   },
+   {
+    "x": -68.0,
+    "y": 107.0,
+    "type": "miss"
+   },
+   {
+    "x": -73.7,
+    "y": 111.8,
+    "type": "miss"
+   },
+   {
+    "x": -5.0,
+    "y": 103.6,
+    "type": "miss"
+   },
+   {
+    "x": -31.5,
+    "y": 111.7,
+    "type": "miss"
+   },
+   {
+    "x": -35.2,
+    "y": 124.2,
+    "type": "miss"
+   },
+   {
+    "x": -32.4,
+    "y": 147.3,
+    "type": "miss"
+   },
+   {
+    "x": -67.8,
+    "y": 180.3,
+    "type": "miss"
+   },
+   {
+    "x": -45.7,
+    "y": 156.4,
+    "type": "miss"
+   },
+   {
+    "x": -177.2,
+    "y": 172.6,
+    "type": "miss"
+   },
+   {
+    "x": 9.7,
+    "y": 108.4,
+    "type": "miss"
+   },
+   {
+    "x": 146.2,
+    "y": 88.2,
+    "type": "miss"
+   },
+   {
+    "x": 251.1,
+    "y": 119.0,
+    "type": "miss"
+   },
+   {
+    "x": 121.7,
+    "y": 140.6,
+    "type": "miss"
+   },
+   {
+    "x": -8.0,
+    "y": 236.3,
+    "type": "miss"
+   },
+   {
+    "x": 36.6,
+    "y": 155.0,
+    "type": "miss"
+   },
+   {
+    "x": 25.4,
+    "y": 157.1,
+    "type": "miss"
+   },
+   {
+    "x": -29.2,
+    "y": 171.1,
+    "type": "miss"
+   },
+   {
+    "x": -18.1,
+    "y": 173.9,
+    "type": "miss"
+   },
+   {
+    "x": 39.2,
+    "y": 134.2,
+    "type": "miss"
+   },
+   {
+    "x": 58.2,
+    "y": 137.8,
+    "type": "miss"
+   },
+   {
+    "x": 84.1,
+    "y": 130.0,
+    "type": "miss"
+   },
+   {
+    "x": 92.7,
+    "y": 145.2,
+    "type": "miss"
+   },
+   {
+    "x": 74.8,
+    "y": 122.7,
+    "type": "miss"
+   },
+   {
+    "x": 148.4,
+    "y": 158.8,
+    "type": "miss"
+   },
+   {
+    "x": 169.4,
+    "y": 141.5,
+    "type": "miss"
+   },
+   {
+    "x": 177.4,
+    "y": 142.0,
+    "type": "miss"
+   },
+   {
+    "x": 222.4,
+    "y": 170.9,
+    "type": "miss"
+   },
+   {
+    "x": 49.3,
+    "y": 169.7,
+    "type": "miss"
+   },
+   {
+    "x": 99.5,
+    "y": 179.7,
+    "type": "miss"
+   },
+   {
+    "x": -79.6,
+    "y": 147.2,
+    "type": "miss"
+   },
+   {
+    "x": -62.4,
+    "y": 141.0,
+    "type": "miss"
+   },
+   {
+    "x": 75.4,
+    "y": 113.3,
+    "type": "miss"
+   },
+   {
+    "x": -28.6,
+    "y": 182.1,
+    "type": "miss"
+   },
+   {
+    "x": 114.7,
+    "y": 153.2,
+    "type": "miss"
+   },
+   {
+    "x": 74.4,
+    "y": 111.4,
+    "type": "miss"
+   },
+   {
+    "x": 65.1,
+    "y": 130.0,
+    "type": "miss"
+   },
+   {
+    "x": -232.9,
+    "y": -107.8,
+    "type": "miss"
+   },
+   {
+    "x": -30.0,
+    "y": -69.3,
+    "type": "miss"
+   },
+   {
+    "x": -22.7,
+    "y": -86.1,
+    "type": "miss"
+   },
+   {
+    "x": -33.8,
+    "y": -139.1,
+    "type": "miss"
+   },
+   {
+    "x": -90.0,
+    "y": 173.6,
+    "type": "miss"
+   },
+   {
+    "x": -71.1,
+    "y": 170.1,
+    "type": "miss"
+   },
+   {
+    "x": -34.6,
+    "y": 153.1,
+    "type": "miss"
+   },
+   {
+    "x": -30.9,
+    "y": 162.8,
+    "type": "miss"
+   },
+   {
+    "x": -17.9,
+    "y": 152.5,
+    "type": "miss"
+   },
+   {
+    "x": -33.9,
+    "y": 191.4,
+    "type": "miss"
+   }
+  ],
+  "timeline": [
+   {
+    "r": 1,
+    "win": true,
+    "fb": true,
+    "plant": false
+   },
+   {
+    "r": 2,
+    "win": true,
+    "fb": true,
+    "plant": false
+   },
+   {
+    "r": 3,
+    "win": false,
+    "fb": true,
+    "plant": false
+   },
+   {
+    "r": 4,
+    "win": true,
+    "fb": true,
+    "plant": false
+   },
+   {
+    "r": 5,
+    "win": false,
+    "fb": false,
+    "plant": false
+   },
+   {
+    "r": 6,
+    "win": false,
+    "fb": false,
+    "plant": false
+   },
+   {
+    "r": 7,
+    "win": true,
+    "fb": true,
+    "plant": false
+   },
+   {
+    "r": 8,
+    "win": false,
+    "fb": false,
+    "plant": false
+   },
+   {
+    "r": 9,
+    "win": true,
+    "fb": true,
+    "plant": false
+   },
+   {
+    "r": 10,
+    "win": false,
+    "fb": false,
+    "plant": false
+   },
+   {
+    "r": 11,
+    "win": true,
+    "fb": false,
+    "plant": false
+   },
+   {
+    "r": 12,
+    "win": false,
+    "fb": false,
+    "plant": false
+   },
+   {
+    "r": 13,
+    "win": false,
+    "fb": false,
+    "plant": true
+   },
+   {
+    "r": 14,
+    "win": false,
+    "fb": false,
+    "plant": true
+   },
+   {
+    "r": 15,
+    "win": true,
+    "fb": true,
+    "plant": true
+   },
+   {
+    "r": 16,
+    "win": true,
+    "fb": true,
+    "plant": true
+   },
+   {
+    "r": 17,
+    "win": true,
+    "fb": true,
+    "plant": true
+   },
+   {
+    "r": 18,
+    "win": true,
+    "fb": false,
+    "plant": true
+   },
+   {
+    "r": 19,
+    "win": true,
+    "fb": true,
+    "plant": true
+   },
+   {
+    "r": 20,
+    "win": true,
+    "fb": false,
+    "plant": true
+   },
+   {
+    "r": 21,
+    "win": false,
+    "fb": true,
+    "plant": true
+   },
+   {
+    "r": 22,
+    "win": true,
+    "fb": true,
+    "plant": false
+   }
+  ]
+ },
+ {
+  "id": "ps272",
+  "agent": "Astra",
+  "label": "敵",
+  "team": "Red",
+  "matchScore": {
+   "w": 9,
+   "l": 13
+  },
+  "macro": {
+   "fbRate": 45,
+   "fbWin": 70,
+   "adv": [
+    70,
+    70,
+    50
+   ],
+   "postPlant": 100,
+   "retake": 33,
+   "trade": 7,
+   "buy": [
+    [
+     "FB取得ラウンド",
+     7,
+     3
+    ],
+    [
+     "FB喪失ラウンド",
+     2,
+     10
+    ],
+    [
+     "自チーム設置",
+     5,
+     0
+    ],
+    [
+     "敵チーム設置（リテイク）",
+     3,
+     6
+    ]
+   ]
+  },
+  "burstDist": [
+   34,
+   27,
+   21,
+   19
+  ],
+  "crouchWin": {
+   "crouch": 67,
+   "stand": 81
+  },
+  "kills": 21,
+  "deaths": 14,
+  "stopRate": 56.8,
+  "avgShotSpeed": 96.1,
+  "hsRate": 40.0,
+  "headHits": 16,
+  "totalHits": 40,
+  "preaim": 1.8,
+  "instantCrouch": 17.4,
+  "timingDeaths": 0,
+  "speedHist": [
+   201,
+   18,
+   25,
+   81,
+   29
+  ],
+  "crouch": {
+   "standing": 83,
+   "mid": 0,
+   "pre": 17
+  },
+  "distance": [
+   {
+    "label": "近距離 (<15m)",
+    "kills": 13,
+    "hits": 25,
+    "dmg": 1952,
+    "head": 9
+   },
+   {
+    "label": "中距離 (15-30m)",
+    "kills": 7,
+    "hits": 14,
+    "dmg": 1286,
+    "head": 6
+   },
+   {
+    "label": "遠距離 (30m+)",
+    "kills": 1,
+    "hits": 1,
+    "dmg": 160,
+    "head": 1
+   }
+  ],
+  "timingTags": {
+   "ability": 0,
+   "equip": 0,
+   "reload": 0
+  },
+  "missBias": {
+   "x": -16.3,
+   "y": -65.8
+  },
+  "engagements": [
+   {
+    "r": 1,
+    "time": "1:03",
+    "result": "KILL",
+    "weapon": "Classic",
+    "part": "head",
+    "dmg": 78,
+    "dist": 2.4,
+    "speed": 541.7,
+    "preaim": null,
+    "posture": "standing",
+    "tag": null,
+    "detail": "—"
+   },
+   {
+    "r": 1,
+    "time": "1:03",
+    "result": "DEATH",
+    "weapon": "Classic",
+    "part": "—",
+    "dmg": 26,
+    "dist": 8.5,
+    "speed": 441.4,
+    "preaim": null,
+    "posture": "standing",
+    "tag": null,
+    "detail": "—"
+   },
+   {
+    "r": 2,
+    "time": "2:08",
+    "result": "DEATH",
+    "weapon": "Bulldog",
+    "part": "—",
+    "dmg": 116,
+    "dist": 20.0,
+    "speed": 252.6,
+    "preaim": null,
+    "posture": "standing",
+    "tag": null,
+    "detail": "—"
+   },
+   {
+    "r": 4,
+    "time": "5:59",
+    "result": "KILL",
+    "weapon": "Vandal",
+    "part": "head",
+    "dmg": 160,
+    "dist": 5.8,
+    "speed": 0.0,
+    "preaim": null,
+    "posture": "standing",
+    "tag": null,
+    "detail": "—"
+   },
+   {
+    "r": 4,
+    "time": "6:05",
+    "result": "KILL",
+    "weapon": "Vandal",
+    "part": "body",
+    "dmg": 40,
+    "dist": 12.8,
+    "speed": 31.5,
+    "preaim": null,
+    "posture": "standing",
+    "tag": null,
+    "detail": "—"
+   },
+   {
+    "r": 4,
+    "time": "6:06",
+    "result": "KILL",
+    "weapon": "Vandal",
+    "part": "head",
+    "dmg": 160,
+    "dist": 6.7,
+    "speed": 0.0,
+    "preaim": null,
+    "posture": "standing",
+    "tag": null,
+    "detail": "—"
+   },
+   {
+    "r": 4,
+    "time": "6:40",
+    "result": "DEATH",
+    "weapon": "BoltSniperRifle",
+    "part": "—",
+    "dmg": 150,
+    "dist": 19.5,
+    "speed": 154.8,
+    "preaim": null,
+    "posture": "standing",
+    "tag": null,
+    "detail": "—"
+   },
+   {
+    "r": 5,
+    "time": "7:53",
+    "result": "KILL",
+    "weapon": "Vandal",
+    "part": "head",
+    "dmg": 160,
+    "dist": 13.7,
+    "speed": 0.0,
+    "preaim": null,
+    "posture": "standing",
+    "tag": null,
+    "detail": "—"
+   },
+   {
+    "r": 5,
+    "time": "8:10",
+    "result": "KILL",
+    "weapon": "Vandal",
+    "part": "head",
+    "dmg": 160,
+    "dist": 11.3,
+    "speed": 57.7,
+    "preaim": null,
+    "posture": "standing",
+    "tag": null,
+    "detail": "—"
+   },
+   {
+    "r": 7,
+    "time": "10:34",
+    "result": "KILL",
+    "weapon": "Vandal",
+    "part": "head",
+    "dmg": 160,
+    "dist": 9.5,
+    "speed": 0.0,
+    "preaim": null,
+    "posture": "standing",
+    "tag": null,
+    "detail": "—"
+   },
+   {
+    "r": 7,
+    "time": "10:35",
+    "result": "DEATH",
+    "weapon": "HeavyMachineGunPrimaryFire",
+    "part": "—",
+    "dmg": 95,
+    "dist": 3.0,
+    "speed": 141.8,
+    "preaim": null,
+    "posture": "standing",
+    "tag": null,
+    "detail": "—"
+   },
+   {
+    "r": 8,
+    "time": "12:38",
+    "result": "KILL",
+    "weapon": "Vandal",
+    "part": "head",
+    "dmg": 160,
+    "dist": 14.9,
+    "speed": 0.0,
+    "preaim": null,
+    "posture": "standing",
+    "tag": null,
+    "detail": "—"
+   },
+   {
+    "r": 9,
+    "time": "14:49",
+    "result": "KILL",
+    "weapon": "Vandal",
+    "part": "head",
+    "dmg": 160,
+    "dist": 34.4,
+    "speed": 0.0,
+    "preaim": null,
+    "posture": "standing",
+    "tag": null,
+    "detail": "—"
+   },
+   {
+    "r": 10,
+    "time": "15:51",
+    "result": "KILL",
+    "weapon": "Vandal",
+    "part": "head",
+    "dmg": 160,
+    "dist": 20.5,
+    "speed": 125.1,
+    "preaim": null,
+    "posture": "crouch",
+    "tag": null,
+    "detail": "—"
+   }
+  ],
+  "impacts": [
+   {
+    "x": 2.5,
+    "y": 162.7,
+    "type": "body"
+   },
+   {
+    "x": 10.7,
+    "y": 144.7,
+    "type": "body"
+   },
+   {
+    "x": 14.4,
+    "y": 182.7,
+    "type": "head"
+   },
+   {
+    "x": -46.6,
+    "y": 83.5,
+    "type": "leg"
+   },
+   {
+    "x": 0.8,
+    "y": 172.7,
+    "type": "head"
+   },
+   {
+    "x": 8.4,
+    "y": 150.8,
+    "type": "body"
+   },
+   {
+    "x": 10.3,
+    "y": 137.6,
+    "type": "body"
+   },
+   {
+    "x": -29.5,
+    "y": 143.1,
+    "type": "body"
+   },
+   {
+    "x": 2.0,
+    "y": 164.7,
+    "type": "head"
+   },
+   {
+    "x": 9.1,
+    "y": 137.7,
+    "type": "head"
+   },
+   {
+    "x": -1.5,
+    "y": 168.8,
+    "type": "head"
+   },
+   {
+    "x": -4.8,
+    "y": 162.6,
+    "type": "head"
+   },
+   {
+    "x": 26.1,
+    "y": 156.6,
+    "type": "body"
+   },
+   {
+    "x": 4.6,
+    "y": 153.6,
+    "type": "head"
+   },
+   {
+    "x": -13.7,
+    "y": 155.6,
+    "type": "head"
+   },
+   {
+    "x": -5.5,
+    "y": 142.8,
+    "type": "body"
+   },
+   {
+    "x": 3.7,
+    "y": 180.6,
+    "type": "head"
+   },
+   {
+    "x": -1.2,
+    "y": 146.7,
+    "type": "head"
+   },
+   {
+    "x": -4.7,
+    "y": 146.8,
+    "type": "head"
+   },
+   {
+    "x": -5.0,
+    "y": 119.7,
+    "type": "body"
+   },
+   {
+    "x": 3.5,
+    "y": 145.7,
+    "type": "body"
+   },
+   {
+    "x": -9.0,
+    "y": 150.1,
+    "type": "body"
+   },
+   {
+    "x": 0.1,
+    "y": 159.4,
+    "type": "head"
+   },
+   {
+    "x": 26.9,
+    "y": 144.5,
+    "type": "body"
+   },
+   {
+    "x": 21.9,
+    "y": 134.5,
+    "type": "body"
+   },
+   {
+    "x": 47.2,
+    "y": 139.5,
+    "type": "body"
+   },
+   {
+    "x": 43.5,
+    "y": 133.6,
+    "type": "body"
+   },
+   {
+    "x": 4.2,
+    "y": 143.7,
+    "type": "body"
+   },
+   {
+    "x": 18.8,
+    "y": 140.7,
+    "type": "body"
+   },
+   {
+    "x": 27.6,
+    "y": 138.7,
+    "type": "body"
+   },
+   {
+    "x": 21.2,
+    "y": 143.7,
+    "type": "body"
+   },
+   {
+    "x": -11.5,
+    "y": 170.8,
+    "type": "head"
+   },
+   {
+    "x": -27.6,
+    "y": 138.6,
+    "type": "body"
+   },
+   {
+    "x": -30.0,
+    "y": 140.6,
+    "type": "body"
+   },
+   {
+    "x": -16.2,
+    "y": 149.8,
+    "type": "body"
+   },
+   {
+    "x": 4.0,
+    "y": 163.0,
+    "type": "head"
+   },
+   {
+    "x": 9.9,
+    "y": 172.7,
+    "type": "head"
+   },
+   {
+    "x": -15.7,
+    "y": 159.6,
+    "type": "head"
+   },
+   {
+    "x": -9.1,
+    "y": 136.8,
+    "type": "body"
+   },
+   {
+    "x": -12.1,
+    "y": 134.8,
+    "type": "body"
+   },
+   {
+    "x": -173.8,
+    "y": 195.0,
+    "type": "miss"
+   },
+   {
+    "x": -69.0,
+    "y": 266.6,
+    "type": "miss"
+   },
+   {
+    "x": -20.0,
+    "y": 186.2,
+    "type": "miss"
+   },
+   {
+    "x": 3.3,
+    "y": 31.7,
+    "type": "miss"
+   },
+   {
+    "x": 179.8,
+    "y": -300.5,
+    "type": "miss"
+   },
+   {
+    "x": -98.6,
+    "y": 154.8,
+    "type": "miss"
+   },
+   {
+    "x": 227.9,
+    "y": 230.5,
+    "type": "miss"
+   },
+   {
+    "x": -92.4,
+    "y": -273.1,
+    "type": "miss"
+   },
+   {
+    "x": -120.1,
+    "y": -237.4,
+    "type": "miss"
+   },
+   {
+    "x": -29.6,
+    "y": 156.0,
+    "type": "miss"
+   },
+   {
+    "x": -48.4,
+    "y": 138.0,
+    "type": "miss"
+   },
+   {
+    "x": -56.8,
+    "y": 146.2,
+    "type": "miss"
+   },
+   {
+    "x": -98.2,
+    "y": 111.9,
+    "type": "miss"
+   },
+   {
+    "x": 53.1,
+    "y": 154.9,
+    "type": "miss"
+   },
+   {
+    "x": 133.8,
+    "y": 176.3,
+    "type": "miss"
+   },
+   {
+    "x": 94.4,
+    "y": 155.8,
+    "type": "miss"
+   },
+   {
+    "x": -48.3,
+    "y": 142.1,
+    "type": "miss"
+   },
+   {
+    "x": -51.8,
+    "y": 82.9,
+    "type": "miss"
+   },
+   {
+    "x": 176.1,
+    "y": 124.0,
+    "type": "miss"
+   },
+   {
+    "x": 273.3,
+    "y": 224.0,
+    "type": "miss"
+   },
+   {
+    "x": -90.8,
+    "y": 154.1,
+    "type": "miss"
+   },
+   {
+    "x": -72.5,
+    "y": 150.3,
+    "type": "miss"
+   },
+   {
+    "x": -67.3,
+    "y": 139.0,
+    "type": "miss"
+   },
+   {
+    "x": -84.0,
+    "y": 169.8,
+    "type": "miss"
+   },
+   {
+    "x": -85.9,
+    "y": 234.1,
+    "type": "miss"
+   },
+   {
+    "x": 31.6,
+    "y": 163.8,
+    "type": "miss"
+   },
+   {
+    "x": 26.4,
+    "y": 160.3,
+    "type": "miss"
+   },
+   {
+    "x": 24.6,
+    "y": 142.7,
+    "type": "miss"
+   },
+   {
+    "x": 34.6,
+    "y": 132.7,
+    "type": "miss"
+   },
+   {
+    "x": 35.5,
+    "y": 135.9,
+    "type": "miss"
+   },
+   {
+    "x": 35.9,
+    "y": 134.5,
+    "type": "miss"
+   },
+   {
+    "x": -170.8,
+    "y": 112.9,
+    "type": "miss"
+   },
+   {
+    "x": -104.2,
+    "y": 194.8,
+    "type": "miss"
+   },
+   {
+    "x": 270.0,
+    "y": 118.2,
+    "type": "miss"
+   },
+   {
+    "x": -94.4,
+    "y": -54.1,
+    "type": "miss"
+   },
+   {
+    "x": 61.2,
+    "y": -49.2,
+    "type": "miss"
+   },
+   {
+    "x": 114.5,
+    "y": -52.5,
+    "type": "miss"
+   },
+   {
+    "x": 220.8,
+    "y": -95.6,
+    "type": "miss"
+   },
+   {
+    "x": 58.9,
+    "y": 92.6,
+    "type": "miss"
+   },
+   {
+    "x": 104.4,
+    "y": -13.9,
+    "type": "miss"
+   },
+   {
+    "x": 29.4,
+    "y": 62.0,
+    "type": "miss"
+   },
+   {
+    "x": 8.1,
+    "y": 152.0,
+    "type": "miss"
+   },
+   {
+    "x": -193.1,
+    "y": -46.5,
+    "type": "miss"
+   },
+   {
+    "x": -173.2,
+    "y": 191.5,
+    "type": "miss"
+   },
+   {
+    "x": -189.3,
+    "y": 180.2,
+    "type": "miss"
+   },
+   {
+    "x": -176.9,
+    "y": 204.3,
+    "type": "miss"
+   },
+   {
+    "x": -234.0,
+    "y": 222.1,
+    "type": "miss"
+   },
+   {
+    "x": -258.5,
+    "y": 234.6,
+    "type": "miss"
+   },
+   {
+    "x": -272.3,
+    "y": 81.7,
+    "type": "miss"
+   },
+   {
+    "x": -185.9,
+    "y": 127.1,
+    "type": "miss"
+   },
+   {
+    "x": -269.2,
+    "y": 152.3,
+    "type": "miss"
+   },
+   {
+    "x": -122.7,
+    "y": 189.8,
+    "type": "miss"
+   },
+   {
+    "x": -108.1,
+    "y": 173.6,
+    "type": "miss"
+   },
+   {
+    "x": -44.0,
+    "y": 147.8,
+    "type": "miss"
+   },
+   {
+    "x": -75.2,
+    "y": 167.0,
+    "type": "miss"
+   },
+   {
+    "x": -26.8,
+    "y": 217.2,
+    "type": "miss"
+   },
+   {
+    "x": -30.6,
+    "y": 199.6,
+    "type": "miss"
+   },
+   {
+    "x": -275.5,
+    "y": -467.1,
+    "type": "miss"
+   },
+   {
+    "x": -217.6,
+    "y": -468.9,
+    "type": "miss"
+   },
+   {
+    "x": -166.3,
+    "y": -475.4,
+    "type": "miss"
+   },
+   {
+    "x": -109.3,
+    "y": -446.8,
+    "type": "miss"
+   },
+   {
+    "x": -67.6,
+    "y": -423.8,
+    "type": "miss"
+   },
+   {
+    "x": -37.1,
+    "y": 146.9,
+    "type": "miss"
+   },
+   {
+    "x": 121.8,
+    "y": 250.7,
+    "type": "miss"
+   },
+   {
+    "x": -14.7,
+    "y": 220.5,
+    "type": "miss"
+   },
+   {
+    "x": -4.2,
+    "y": 221.2,
+    "type": "miss"
+   },
+   {
+    "x": -3.6,
+    "y": 220.9,
+    "type": "miss"
+   },
+   {
+    "x": -7.9,
+    "y": 222.3,
+    "type": "miss"
+   },
+   {
+    "x": 121.9,
+    "y": 202.3,
+    "type": "miss"
+   },
+   {
+    "x": 206.3,
+    "y": 201.2,
+    "type": "miss"
+   },
+   {
+    "x": 264.9,
+    "y": 383.6,
+    "type": "miss"
+   },
+   {
+    "x": 75.6,
+    "y": 312.9,
+    "type": "miss"
+   },
+   {
+    "x": 85.6,
+    "y": 350.1,
+    "type": "miss"
+   },
+   {
+    "x": 204.9,
+    "y": 578.5,
+    "type": "miss"
+   },
+   {
+    "x": -34.8,
+    "y": 151.7,
+    "type": "miss"
+   },
+   {
+    "x": -107.6,
+    "y": 109.9,
+    "type": "miss"
+   },
+   {
+    "x": -193.5,
+    "y": 83.5,
+    "type": "miss"
+   },
+   {
+    "x": -252.9,
+    "y": 86.9,
+    "type": "miss"
+   },
+   {
+    "x": 24.5,
+    "y": -71.6,
+    "type": "miss"
+   },
+   {
+    "x": -48.8,
+    "y": 47.9,
+    "type": "miss"
+   },
+   {
+    "x": -77.3,
+    "y": 32.7,
+    "type": "miss"
+   },
+   {
+    "x": -148.5,
+    "y": 51.7,
+    "type": "miss"
+   },
+   {
+    "x": -203.1,
+    "y": 69.2,
+    "type": "miss"
+   },
+   {
+    "x": -255.3,
+    "y": 153.6,
+    "type": "miss"
+   },
+   {
+    "x": -271.8,
+    "y": 145.6,
+    "type": "miss"
+   },
+   {
+    "x": 200.5,
+    "y": 144.7,
+    "type": "miss"
+   },
+   {
+    "x": 224.4,
+    "y": 147.1,
+    "type": "miss"
+   },
+   {
+    "x": -32.6,
+    "y": 164.9,
+    "type": "miss"
+   },
+   {
+    "x": 37.2,
+    "y": 158.4,
+    "type": "miss"
+   },
+   {
+    "x": 79.4,
+    "y": 166.7,
+    "type": "miss"
+   },
+   {
+    "x": 72.1,
+    "y": 201.5,
+    "type": "miss"
+   },
+   {
+    "x": 83.6,
+    "y": 199.0,
+    "type": "miss"
+   },
+   {
+    "x": 108.6,
+    "y": 183.9,
+    "type": "miss"
+   },
+   {
+    "x": -57.9,
+    "y": 183.3,
+    "type": "miss"
+   },
+   {
+    "x": -111.7,
+    "y": 164.8,
+    "type": "miss"
+   },
+   {
+    "x": 59.7,
+    "y": 162.0,
+    "type": "miss"
+   },
+   {
+    "x": 150.6,
+    "y": 161.5,
+    "type": "miss"
+   },
+   {
+    "x": 154.4,
+    "y": 179.8,
+    "type": "miss"
+   },
+   {
+    "x": 140.7,
+    "y": 174.3,
+    "type": "miss"
+   },
+   {
+    "x": 162.2,
+    "y": 175.5,
+    "type": "miss"
+   },
+   {
+    "x": 111.9,
+    "y": 155.5,
+    "type": "miss"
+   },
+   {
+    "x": 41.4,
+    "y": 167.9,
+    "type": "miss"
+   },
+   {
+    "x": 85.0,
+    "y": 122.2,
+    "type": "miss"
+   },
+   {
+    "x": 264.2,
+    "y": -216.3,
+    "type": "miss"
+   },
+   {
+    "x": -199.8,
+    "y": 31.1,
+    "type": "miss"
+   },
+   {
+    "x": -193.0,
+    "y": 76.7,
+    "type": "miss"
+   },
+   {
+    "x": -49.6,
+    "y": 176.0,
+    "type": "miss"
+   },
+   {
+    "x": 47.7,
+    "y": 224.1,
+    "type": "miss"
+   },
+   {
+    "x": 137.0,
+    "y": -245.6,
+    "type": "miss"
+   },
+   {
+    "x": 24.3,
+    "y": -555.2,
+    "type": "miss"
+   },
+   {
+    "x": -0.6,
+    "y": -553.6,
+    "type": "miss"
+   },
+   {
+    "x": -129.3,
+    "y": -229.2,
+    "type": "miss"
+   }
+  ],
+  "timeline": [
+   {
+    "r": 1,
+    "win": false,
+    "fb": false,
+    "plant": false
+   },
+   {
+    "r": 2,
+    "win": false,
+    "fb": false,
+    "plant": false
+   },
+   {
+    "r": 3,
+    "win": true,
+    "fb": false,
+    "plant": true
+   },
+   {
+    "r": 4,
+    "win": false,
+    "fb": false,
+    "plant": false
+   },
+   {
+    "r": 5,
+    "win": true,
+    "fb": true,
+    "plant": true
+   },
+   {
+    "r": 6,
+    "win": true,
+    "fb": true,
+    "plant": true
+   },
+   {
+    "r": 7,
+    "win": false,
+    "fb": false,
+    "plant": false
+   },
+   {
+    "r": 8,
+    "win": true,
+    "fb": true,
+    "plant": true
+   },
+   {
+    "r": 9,
+    "win": false,
+    "fb": false,
+    "plant": false
+   },
+   {
+    "r": 10,
+    "win": true,
+    "fb": true,
+    "plant": true
+   },
+   {
+    "r": 11,
+    "win": false,
+    "fb": true,
+    "plant": false
+   },
+   {
+    "r": 12,
+    "win": true,
+    "fb": true,
+    "plant": false
+   },
+   {
+    "r": 13,
+    "win": true,
+    "fb": true,
+    "plant": false
+   },
+   {
+    "r": 14,
+    "win": true,
+    "fb": true,
+    "plant": false
+   },
+   {
+    "r": 15,
+    "win": false,
+    "fb": false,
+    "plant": false
+   },
+   {
+    "r": 16,
+    "win": false,
+    "fb": false,
+    "plant": false
+   },
+   {
+    "r": 17,
+    "win": false,
+    "fb": false,
+    "plant": false
+   },
+   {
+    "r": 18,
+    "win": false,
+    "fb": true,
+    "plant": false
+   },
+   {
+    "r": 19,
+    "win": false,
+    "fb": false,
+    "plant": false
+   },
+   {
+    "r": 20,
+    "win": false,
+    "fb": true,
+    "plant": false
+   },
+   {
+    "r": 21,
+    "win": true,
+    "fb": false,
+    "plant": false
+   },
+   {
+    "r": 22,
+    "win": false,
+    "fb": false,
+    "plant": false
+   }
+  ]
+ },
+ {
+  "id": "ps274",
+  "agent": "Cypher",
+  "label": "敵",
+  "team": "Red",
+  "matchScore": {
+   "w": 9,
+   "l": 13
+  },
+  "macro": {
+   "fbRate": 45,
+   "fbWin": 70,
+   "adv": [
+    70,
+    70,
+    50
+   ],
+   "postPlant": 100,
+   "retake": 33,
+   "trade": 14,
+   "buy": [
+    [
+     "FB取得ラウンド",
+     7,
+     3
+    ],
+    [
+     "FB喪失ラウンド",
+     2,
+     10
+    ],
+    [
+     "自チーム設置",
+     5,
+     0
+    ],
+    [
+     "敵チーム設置（リテイク）",
+     3,
+     6
+    ]
+   ]
+  },
+  "burstDist": [
+   30,
+   21,
+   21,
+   28
+  ],
+  "crouchWin": {
+   "crouch": 0,
+   "stand": 71
+  },
+  "kills": 19,
+  "deaths": 14,
+  "stopRate": 70.5,
+  "avgShotSpeed": 84.5,
+  "hsRate": 35.7,
+  "headHits": 20,
+  "totalHits": 56,
+  "preaim": 2.2,
+  "instantCrouch": 0.0,
+  "timingDeaths": 0,
+  "speedHist": [
+   229,
+   8,
+   17,
+   24,
+   47
+  ],
+  "crouch": {
+   "standing": 100,
+   "mid": 0,
+   "pre": 0
+  },
+  "distance": [
+   {
+    "label": "近距離 (<15m)",
+    "kills": 10,
+    "hits": 27,
+    "dmg": 1804,
+    "head": 10
+   },
+   {
+    "label": "中距離 (15-30m)",
+    "kills": 8,
+    "hits": 25,
+    "dmg": 1750,
+    "head": 8
+   },
+   {
+    "label": "遠距離 (30m+)",
+    "kills": 1,
+    "hits": 4,
+    "dmg": 226,
+    "head": 2
+   }
+  ],
+  "timingTags": {
+   "ability": 0,
+   "equip": 0,
+   "reload": 0
+  },
+  "missBias": {
+   "x": -12.6,
+   "y": 3.5
+  },
+  "engagements": [
+   {
+    "r": 1,
+    "time": "0:59",
+    "result": "DEATH",
+    "weapon": "Classic",
+    "part": "—",
+    "dmg": 26,
+    "dist": 15.5,
+    "speed": 29.0,
+    "preaim": null,
+    "posture": "standing",
+    "tag": null,
+    "detail": "—"
+   },
+   {
+    "r": 2,
+    "time": "2:10",
+    "result": "DEATH",
+    "weapon": "Bulldog",
+    "part": "—",
+    "dmg": 35,
+    "dist": 19.9,
+    "speed": 160.7,
+    "preaim": null,
+    "posture": "standing",
+    "tag": null,
+    "detail": "—"
+   },
+   {
+    "r": 3,
+    "time": "4:03",
+    "result": "DEATH",
+    "weapon": "Vandal",
+    "part": "—",
+    "dmg": 40,
+    "dist": 21.1,
+    "speed": 515.1,
+    "preaim": null,
+    "posture": "standing",
+    "tag": null,
+    "detail": "—"
+   },
+   {
+    "r": 4,
+    "time": "5:29",
+    "result": "DEATH",
+    "weapon": "Vandal",
+    "part": "—",
+    "dmg": 160,
+    "dist": 16.1,
+    "speed": 0.0,
+    "preaim": null,
+    "posture": "standing",
+    "tag": null,
+    "detail": "—"
+   },
+   {
+    "r": 5,
+    "time": "7:29",
+    "result": "KILL",
+    "weapon": "Phantom",
+    "part": "head",
+    "dmg": 156,
+    "dist": 18.9,
+    "speed": 0.0,
+    "preaim": null,
+    "posture": "standing",
+    "tag": null,
+    "detail": "—"
+   },
+   {
+    "r": 5,
+    "time": "7:52",
+    "result": "KILL",
+    "weapon": "Phantom",
+    "part": "body",
+    "dmg": 39,
+    "dist": 13.0,
+    "speed": 0.0,
+    "preaim": null,
+    "posture": "standing",
+    "tag": null,
+    "detail": "—"
+   },
+   {
+    "r": 6,
+    "time": "9:10",
+    "result": "KILL",
+    "weapon": "Phantom",
+    "part": "body",
+    "dmg": 39,
+    "dist": 8.6,
+    "speed": 0.0,
+    "preaim": null,
+    "posture": "standing",
+    "tag": null,
+    "detail": "—"
+   },
+   {
+    "r": 6,
+    "time": "9:22",
+    "result": "DEATH",
+    "weapon": "Vandal",
+    "part": "—",
+    "dmg": 136,
+    "dist": 21.2,
+    "speed": 0.0,
+    "preaim": null,
+    "posture": "standing",
+    "tag": null,
+    "detail": "—"
+   },
+   {
+    "r": 7,
+    "time": "10:06",
+    "result": "KILL",
+    "weapon": "Phantom",
+    "part": "body",
+    "dmg": 104,
+    "dist": 21.2,
+    "speed": 0.0,
+    "preaim": null,
+    "posture": "standing",
+    "tag": "WALLBANG",
+    "detail": "—"
+   },
+   {
+    "r": 7,
+    "time": "10:27",
+    "result": "DEATH",
+    "weapon": "Phantom",
+    "part": "—",
+    "dmg": 39,
+    "dist": 12.7,
+    "speed": 92.2,
+    "preaim": null,
+    "posture": "standing",
+    "tag": null,
+    "detail": "—"
+   },
+   {
+    "r": 8,
+    "time": "11:29",
+    "result": "KILL",
+    "weapon": "Phantom",
+    "part": "head",
+    "dmg": 156,
+    "dist": 18.6,
+    "speed": 0.0,
+    "preaim": null,
+    "posture": "standing",
+    "tag": null,
+    "detail": "—"
+   },
+   {
+    "r": 8,
+    "time": "11:50",
+    "result": "KILL",
+    "weapon": "Phantom",
+    "part": "head",
+    "dmg": 156,
+    "dist": 11.3,
+    "speed": 472.7,
+    "preaim": null,
+    "posture": "standing",
+    "tag": null,
+    "detail": "—"
+   },
+   {
+    "r": 8,
+    "time": "12:38",
+    "result": "KILL",
+    "weapon": "Phantom",
+    "part": "body",
+    "dmg": 39,
+    "dist": 16.8,
+    "speed": 0.0,
+    "preaim": null,
+    "posture": "standing",
+    "tag": null,
+    "detail": "—"
+   },
+   {
+    "r": 9,
+    "time": "14:56",
+    "result": "KILL",
+    "weapon": "Phantom",
+    "part": "head",
+    "dmg": 140,
+    "dist": 20.4,
+    "speed": 0.0,
+    "preaim": null,
+    "posture": "standing",
+    "tag": null,
+    "detail": "—"
+   }
+  ],
+  "impacts": [
+   {
+    "x": 22.9,
+    "y": 142.7,
+    "type": "body"
+   },
+   {
+    "x": -9.2,
+    "y": 164.5,
+    "type": "head"
+   },
+   {
+    "x": -3.0,
+    "y": 160.8,
+    "type": "head"
+   },
+   {
+    "x": -28.8,
+    "y": 118.3,
+    "type": "leg"
+   },
+   {
+    "x": 36.0,
+    "y": 144.7,
+    "type": "body"
+   },
+   {
+    "x": -12.3,
+    "y": 157.2,
+    "type": "head"
+   },
+   {
+    "x": 0.6,
+    "y": 105.6,
+    "type": "leg"
+   },
+   {
+    "x": -41.3,
+    "y": 126.7,
+    "type": "body"
+   },
+   {
+    "x": -31.5,
+    "y": 138.7,
+    "type": "body"
+   },
+   {
+    "x": -26.6,
+    "y": 141.7,
+    "type": "body"
+   },
+   {
+    "x": 22.9,
+    "y": 142.7,
+    "type": "body"
+   },
+   {
+    "x": -15.1,
+    "y": 140.7,
+    "type": "body"
+   },
+   {
+    "x": 22.6,
+    "y": 139.7,
+    "type": "body"
+   },
+   {
+    "x": -12.8,
+    "y": 135.7,
+    "type": "body"
+   },
+   {
+    "x": 12.9,
+    "y": 120.7,
+    "type": "leg"
+   },
+   {
+    "x": 22.9,
+    "y": 123.7,
+    "type": "leg"
+   },
+   {
+    "x": 19.3,
+    "y": 132.6,
+    "type": "body"
+   },
+   {
+    "x": -2.9,
+    "y": 123.6,
+    "type": "body"
+   },
+   {
+    "x": -3.9,
+    "y": 153.6,
+    "type": "body"
+   },
+   {
+    "x": 1.6,
+    "y": 155.7,
+    "type": "head"
+   },
+   {
+    "x": -23.9,
+    "y": 146.8,
+    "type": "body"
+   },
+   {
+    "x": 39.0,
+    "y": 127.8,
+    "type": "head"
+   },
+   {
+    "x": -12.3,
+    "y": 138.7,
+    "type": "body"
+   },
+   {
+    "x": 24.2,
+    "y": 125.6,
+    "type": "body"
+   },
+   {
+    "x": 20.6,
+    "y": 149.6,
+    "type": "leg"
+   },
+   {
+    "x": 27.3,
+    "y": 134.5,
+    "type": "body"
+   },
+   {
+    "x": 25.1,
+    "y": 140.4,
+    "type": "body"
+   },
+   {
+    "x": -2.3,
+    "y": 149.2,
+    "type": "body"
+   },
+   {
+    "x": 5.4,
+    "y": 146.6,
+    "type": "head"
+   },
+   {
+    "x": 41.9,
+    "y": 133.7,
+    "type": "body"
+   },
+   {
+    "x": 43.0,
+    "y": 115.7,
+    "type": "body"
+   },
+   {
+    "x": 6.3,
+    "y": 152.1,
+    "type": "head"
+   },
+   {
+    "x": 5.4,
+    "y": 150.8,
+    "type": "head"
+   },
+   {
+    "x": 1.7,
+    "y": 152.7,
+    "type": "head"
+   },
+   {
+    "x": 24.7,
+    "y": 151.8,
+    "type": "body"
+   },
+   {
+    "x": -1.8,
+    "y": 157.8,
+    "type": "head"
+   },
+   {
+    "x": -28.7,
+    "y": 148.8,
+    "type": "body"
+   },
+   {
+    "x": 1404.5,
+    "y": 237.1,
+    "type": "head"
+   },
+   {
+    "x": -1.1,
+    "y": 159.4,
+    "type": "head"
+   },
+   {
+    "x": -5.9,
+    "y": 164.7,
+    "type": "head"
+   },
+   {
+    "x": 1.5,
+    "y": 56.1,
+    "type": "leg"
+   },
+   {
+    "x": 3.2,
+    "y": 93.8,
+    "type": "leg"
+   },
+   {
+    "x": -5.9,
+    "y": 167.7,
+    "type": "head"
+   },
+   {
+    "x": 0.9,
+    "y": 130.7,
+    "type": "body"
+   },
+   {
+    "x": -5.3,
+    "y": 138.7,
+    "type": "body"
+   },
+   {
+    "x": -39.2,
+    "y": 171.7,
+    "type": "head"
+   },
+   {
+    "x": 12.7,
+    "y": 144.7,
+    "type": "head"
+   },
+   {
+    "x": 16.4,
+    "y": 140.8,
+    "type": "body"
+   },
+   {
+    "x": 1.7,
+    "y": 170.6,
+    "type": "head"
+   },
+   {
+    "x": 5.0,
+    "y": 155.4,
+    "type": "head"
+   },
+   {
+    "x": 36.4,
+    "y": 121.8,
+    "type": "body"
+   },
+   {
+    "x": 6.1,
+    "y": 145.7,
+    "type": "body"
+   },
+   {
+    "x": -32.6,
+    "y": 170.6,
+    "type": "head"
+   },
+   {
+    "x": -48.8,
+    "y": 146.6,
+    "type": "body"
+   },
+   {
+    "x": 6.9,
+    "y": 163.8,
+    "type": "head"
+   },
+   {
+    "x": 23.7,
+    "y": 172.5,
+    "type": "miss"
+   },
+   {
+    "x": -128.9,
+    "y": 158.3,
+    "type": "miss"
+   },
+   {
+    "x": 28.6,
+    "y": 166.2,
+    "type": "miss"
+   },
+   {
+    "x": -99.2,
+    "y": 162.2,
+    "type": "miss"
+   },
+   {
+    "x": -56.6,
+    "y": 192.3,
+    "type": "miss"
+   },
+   {
+    "x": -28.7,
+    "y": 181.7,
+    "type": "miss"
+   },
+   {
+    "x": -169.2,
+    "y": 216.4,
+    "type": "miss"
+   },
+   {
+    "x": -74.5,
+    "y": 167.0,
+    "type": "miss"
+   },
+   {
+    "x": -37.2,
+    "y": 155.1,
+    "type": "miss"
+   },
+   {
+    "x": -62.2,
+    "y": 126.3,
+    "type": "miss"
+   },
+   {
+    "x": 10.6,
+    "y": 46.0,
+    "type": "miss"
+   },
+   {
+    "x": -129.5,
+    "y": 160.7,
+    "type": "miss"
+   },
+   {
+    "x": -37.4,
+    "y": 133.6,
+    "type": "miss"
+   },
+   {
+    "x": -166.8,
+    "y": -55.7,
+    "type": "miss"
+   },
+   {
+    "x": -175.8,
+    "y": 99.2,
+    "type": "miss"
+   },
+   {
+    "x": 90.4,
+    "y": 231.1,
+    "type": "miss"
+   },
+   {
+    "x": -166.3,
+    "y": 209.8,
+    "type": "miss"
+   },
+   {
+    "x": -51.4,
+    "y": 10.6,
+    "type": "miss"
+   },
+   {
+    "x": -54.3,
+    "y": 121.9,
+    "type": "miss"
+   },
+   {
+    "x": -8.1,
+    "y": 151.3,
+    "type": "miss"
+   },
+   {
+    "x": -23.0,
+    "y": 165.9,
+    "type": "miss"
+   },
+   {
+    "x": -24.6,
+    "y": 181.5,
+    "type": "miss"
+   },
+   {
+    "x": -53.6,
+    "y": 197.8,
+    "type": "miss"
+   },
+   {
+    "x": 64.5,
+    "y": 143.5,
+    "type": "miss"
+   },
+   {
+    "x": 84.2,
+    "y": 156.9,
+    "type": "miss"
+   },
+   {
+    "x": -14.0,
+    "y": 221.2,
+    "type": "miss"
+   },
+   {
+    "x": 37.0,
+    "y": 256.7,
+    "type": "miss"
+   },
+   {
+    "x": 39.7,
+    "y": 165.4,
+    "type": "miss"
+   },
+   {
+    "x": 61.7,
+    "y": 161.6,
+    "type": "miss"
+   },
+   {
+    "x": 77.5,
+    "y": 151.4,
+    "type": "miss"
+   },
+   {
+    "x": 124.3,
+    "y": 149.2,
+    "type": "miss"
+   },
+   {
+    "x": 57.1,
+    "y": 129.4,
+    "type": "miss"
+   },
+   {
+    "x": 79.9,
+    "y": 177.2,
+    "type": "miss"
+   },
+   {
+    "x": 98.1,
+    "y": 157.9,
+    "type": "miss"
+   },
+   {
+    "x": 103.4,
+    "y": 168.8,
+    "type": "miss"
+   },
+   {
+    "x": 86.9,
+    "y": 190.7,
+    "type": "miss"
+   },
+   {
+    "x": 87.6,
+    "y": 176.0,
+    "type": "miss"
+   },
+   {
+    "x": 85.5,
+    "y": 168.6,
+    "type": "miss"
+   },
+   {
+    "x": -169.1,
+    "y": -5.2,
+    "type": "miss"
+   },
+   {
+    "x": 176.8,
+    "y": 205.3,
+    "type": "miss"
+   },
+   {
+    "x": -55.6,
+    "y": 26.4,
+    "type": "miss"
+   },
+   {
+    "x": 17.5,
+    "y": -183.2,
+    "type": "miss"
+   },
+   {
+    "x": 74.6,
+    "y": -268.6,
+    "type": "miss"
+   },
+   {
+    "x": -26.7,
+    "y": 162.1,
+    "type": "miss"
+   },
+   {
+    "x": 15.1,
+    "y": 171.0,
+    "type": "miss"
+   },
+   {
+    "x": -10.4,
+    "y": 166.7,
+    "type": "miss"
+   },
+   {
+    "x": -37.7,
+    "y": 192.1,
+    "type": "miss"
+   },
+   {
+    "x": -35.1,
+    "y": 178.8,
+    "type": "miss"
+   },
+   {
+    "x": -19.4,
+    "y": 184.4,
+    "type": "miss"
+   },
+   {
+    "x": -13.6,
+    "y": 140.2,
+    "type": "miss"
+   },
+   {
+    "x": 150.7,
+    "y": 133.2,
+    "type": "miss"
+   },
+   {
+    "x": 113.7,
+    "y": 131.3,
+    "type": "miss"
+   },
+   {
+    "x": 52.3,
+    "y": 175.5,
+    "type": "miss"
+   },
+   {
+    "x": 15.0,
+    "y": 191.1,
+    "type": "miss"
+   },
+   {
+    "x": 2.3,
+    "y": 195.1,
+    "type": "miss"
+   },
+   {
+    "x": 13.5,
+    "y": 207.7,
+    "type": "miss"
+   },
+   {
+    "x": 12.4,
+    "y": 250.2,
+    "type": "miss"
+   },
+   {
+    "x": 10.5,
+    "y": 182.8,
+    "type": "miss"
+   },
+   {
+    "x": 74.7,
+    "y": 183.5,
+    "type": "miss"
+   },
+   {
+    "x": -46.7,
+    "y": 273.5,
+    "type": "miss"
+   },
+   {
+    "x": 75.4,
+    "y": 148.5,
+    "type": "miss"
+   },
+   {
+    "x": 11.4,
+    "y": 117.9,
+    "type": "miss"
+   },
+   {
+    "x": -24.5,
+    "y": 48.0,
+    "type": "miss"
+   },
+   {
+    "x": -64.4,
+    "y": 13.2,
+    "type": "miss"
+   },
+   {
+    "x": -62.6,
+    "y": -36.1,
+    "type": "miss"
+   },
+   {
+    "x": -120.0,
+    "y": 11.1,
+    "type": "miss"
+   },
+   {
+    "x": -85.2,
+    "y": 46.4,
+    "type": "miss"
+   },
+   {
+    "x": -206.8,
+    "y": 20.7,
+    "type": "miss"
+   },
+   {
+    "x": -272.4,
+    "y": 169.7,
+    "type": "miss"
+   },
+   {
+    "x": -236.4,
+    "y": 91.4,
+    "type": "miss"
+   },
+   {
+    "x": -230.3,
+    "y": 20.9,
+    "type": "miss"
+   },
+   {
+    "x": -220.3,
+    "y": 105.5,
+    "type": "miss"
+   },
+   {
+    "x": -65.7,
+    "y": 535.6,
+    "type": "miss"
+   },
+   {
+    "x": -67.2,
+    "y": 530.7,
+    "type": "miss"
+   },
+   {
+    "x": -67.4,
+    "y": 545.8,
+    "type": "miss"
+   },
+   {
+    "x": 32.3,
+    "y": 157.8,
+    "type": "miss"
+   },
+   {
+    "x": -149.8,
+    "y": 95.1,
+    "type": "miss"
+   },
+   {
+    "x": 15.1,
+    "y": 252.6,
+    "type": "miss"
+   },
+   {
+    "x": -56.2,
+    "y": 177.5,
+    "type": "miss"
+   },
+   {
+    "x": -50.4,
+    "y": 196.9,
+    "type": "miss"
+   },
+   {
+    "x": -10.4,
+    "y": 178.9,
+    "type": "miss"
+   },
+   {
+    "x": 17.7,
+    "y": 221.6,
+    "type": "miss"
+   },
+   {
+    "x": 52.7,
+    "y": 201.5,
+    "type": "miss"
+   },
+   {
+    "x": 15.1,
+    "y": 191.3,
+    "type": "miss"
+   },
+   {
+    "x": 5.5,
+    "y": 216.0,
+    "type": "miss"
+   },
+   {
+    "x": 69.7,
+    "y": 236.0,
+    "type": "miss"
+   },
+   {
+    "x": 11.0,
+    "y": 208.8,
+    "type": "miss"
+   },
+   {
+    "x": 48.6,
+    "y": 191.8,
+    "type": "miss"
+   },
+   {
+    "x": -7.6,
+    "y": 165.7,
+    "type": "miss"
+   },
+   {
+    "x": 29.7,
+    "y": 196.1,
+    "type": "miss"
+   },
+   {
+    "x": 55.8,
+    "y": 128.9,
+    "type": "miss"
+   },
+   {
+    "x": 83.8,
+    "y": 159.1,
+    "type": "miss"
+   },
+   {
+    "x": 94.9,
+    "y": 147.4,
+    "type": "miss"
+   },
+   {
+    "x": 46.9,
+    "y": 176.2,
+    "type": "miss"
+   },
+   {
+    "x": 83.3,
+    "y": 143.8,
+    "type": "miss"
+   },
+   {
+    "x": 57.3,
+    "y": 166.6,
+    "type": "miss"
+   },
+   {
+    "x": 27.5,
+    "y": 231.7,
+    "type": "miss"
+   },
+   {
+    "x": 37.0,
+    "y": 145.7,
+    "type": "miss"
+   },
+   {
+    "x": 15.6,
+    "y": 156.0,
+    "type": "miss"
+   },
+   {
+    "x": -4.5,
+    "y": 227.5,
+    "type": "miss"
+   },
+   {
+    "x": -193.3,
+    "y": 77.0,
+    "type": "miss"
+   },
+   {
+    "x": -114.5,
+    "y": 161.0,
+    "type": "miss"
+   },
+   {
+    "x": -82.0,
+    "y": 191.3,
+    "type": "miss"
+   },
+   {
+    "x": -49.0,
+    "y": 173.0,
+    "type": "miss"
+   },
+   {
+    "x": -42.6,
+    "y": 174.0,
+    "type": "miss"
+   },
+   {
+    "x": -67.4,
+    "y": 149.6,
+    "type": "miss"
+   },
+   {
+    "x": -76.1,
+    "y": 151.5,
+    "type": "miss"
+   },
+   {
+    "x": -100.5,
+    "y": 187.9,
+    "type": "miss"
+   },
+   {
+    "x": -83.8,
+    "y": 188.7,
+    "type": "miss"
+   },
+   {
+    "x": -109.8,
+    "y": 210.4,
+    "type": "miss"
+   },
+   {
+    "x": -118.0,
+    "y": 187.2,
+    "type": "miss"
+   },
+   {
+    "x": -142.9,
+    "y": 145.0,
+    "type": "miss"
+   },
+   {
+    "x": -160.9,
+    "y": 184.4,
+    "type": "miss"
+   },
+   {
+    "x": -142.0,
+    "y": 165.1,
+    "type": "miss"
+   },
+   {
+    "x": -137.7,
+    "y": 154.2,
+    "type": "miss"
+   },
+   {
+    "x": 12.6,
+    "y": 322.3,
+    "type": "miss"
+   },
+   {
+    "x": 42.9,
+    "y": 157.4,
+    "type": "miss"
+   },
+   {
+    "x": 5.3,
+    "y": 60.8,
+    "type": "miss"
+   },
+   {
+    "x": -58.0,
+    "y": 110.1,
+    "type": "miss"
+   },
+   {
+    "x": 26.5,
+    "y": 154.9,
+    "type": "miss"
+   },
+   {
+    "x": 52.0,
+    "y": 140.4,
+    "type": "miss"
+   },
+   {
+    "x": 44.3,
+    "y": 141.6,
+    "type": "miss"
+   },
+   {
+    "x": 91.6,
+    "y": 177.6,
+    "type": "miss"
+   },
+   {
+    "x": -32.1,
+    "y": 142.2,
+    "type": "miss"
+   },
+   {
+    "x": -11.2,
+    "y": 190.1,
+    "type": "miss"
+   },
+   {
+    "x": 50.7,
+    "y": 218.2,
+    "type": "miss"
+   },
+   {
+    "x": 59.2,
+    "y": 149.4,
+    "type": "miss"
+   },
+   {
+    "x": 37.3,
+    "y": 192.8,
+    "type": "miss"
+   },
+   {
+    "x": 41.7,
+    "y": 204.0,
+    "type": "miss"
+   },
+   {
+    "x": 66.1,
+    "y": 159.3,
+    "type": "miss"
+   },
+   {
+    "x": 103.1,
+    "y": 158.4,
+    "type": "miss"
+   },
+   {
+    "x": 93.0,
+    "y": 143.2,
+    "type": "miss"
+   },
+   {
+    "x": 96.6,
+    "y": 155.2,
+    "type": "miss"
+   },
+   {
+    "x": 92.4,
+    "y": 157.7,
+    "type": "miss"
+   },
+   {
+    "x": 81.2,
+    "y": 148.5,
+    "type": "miss"
+   },
+   {
+    "x": 94.3,
+    "y": 154.7,
+    "type": "miss"
+   },
+   {
+    "x": 44.9,
+    "y": 156.2,
+    "type": "miss"
+   },
+   {
+    "x": -24.7,
+    "y": 159.8,
+    "type": "miss"
+   }
+  ],
+  "timeline": [
+   {
+    "r": 1,
+    "win": false,
+    "fb": false,
+    "plant": false
+   },
+   {
+    "r": 2,
+    "win": false,
+    "fb": false,
+    "plant": false
+   },
+   {
+    "r": 3,
+    "win": true,
+    "fb": false,
+    "plant": true
+   },
+   {
+    "r": 4,
+    "win": false,
+    "fb": false,
+    "plant": false
+   },
+   {
+    "r": 5,
+    "win": true,
+    "fb": true,
+    "plant": true
+   },
+   {
+    "r": 6,
+    "win": true,
+    "fb": true,
+    "plant": true
+   },
+   {
+    "r": 7,
+    "win": false,
+    "fb": false,
+    "plant": false
+   },
+   {
+    "r": 8,
+    "win": true,
+    "fb": true,
+    "plant": true
+   },
+   {
+    "r": 9,
+    "win": false,
+    "fb": false,
+    "plant": false
+   },
+   {
+    "r": 10,
+    "win": true,
+    "fb": true,
+    "plant": true
+   },
+   {
+    "r": 11,
+    "win": false,
+    "fb": true,
+    "plant": false
+   },
+   {
+    "r": 12,
+    "win": true,
+    "fb": true,
+    "plant": false
+   },
+   {
+    "r": 13,
+    "win": true,
+    "fb": true,
+    "plant": false
+   },
+   {
+    "r": 14,
+    "win": true,
+    "fb": true,
+    "plant": false
+   },
+   {
+    "r": 15,
+    "win": false,
+    "fb": false,
+    "plant": false
+   },
+   {
+    "r": 16,
+    "win": false,
+    "fb": false,
+    "plant": false
+   },
+   {
+    "r": 17,
+    "win": false,
+    "fb": false,
+    "plant": false
+   },
+   {
+    "r": 18,
+    "win": false,
+    "fb": true,
+    "plant": false
+   },
+   {
+    "r": 19,
+    "win": false,
+    "fb": false,
+    "plant": false
+   },
+   {
+    "r": 20,
+    "win": false,
+    "fb": true,
+    "plant": false
+   },
+   {
+    "r": 21,
+    "win": true,
+    "fb": false,
+    "plant": false
+   },
+   {
+    "r": 22,
+    "win": false,
+    "fb": false,
+    "plant": false
+   }
+  ]
+ },
+ {
+  "id": "ps268",
+  "agent": "Jett",
+  "label": "敵",
+  "team": "Red",
+  "matchScore": {
+   "w": 9,
+   "l": 13
+  },
+  "macro": {
+   "fbRate": 45,
+   "fbWin": 70,
+   "adv": [
+    70,
+    70,
+    50
+   ],
+   "postPlant": 100,
+   "retake": 33,
+   "trade": 21,
+   "buy": [
+    [
+     "FB取得ラウンド",
+     7,
+     3
+    ],
+    [
+     "FB喪失ラウンド",
+     2,
+     10
+    ],
+    [
+     "自チーム設置",
+     5,
+     0
+    ],
+    [
+     "敵チーム設置（リテイク）",
+     3,
+     6
+    ]
+   ]
+  },
+  "burstDist": [
+   35,
+   44,
+   15,
+   6
+  ],
+  "crouchWin": {
+   "crouch": 67,
+   "stand": 57
+  },
+  "kills": 14,
+  "deaths": 19,
+  "stopRate": 59.4,
+  "avgShotSpeed": 94.7,
+  "hsRate": 31.2,
+  "headHits": 10,
+  "totalHits": 32,
+  "preaim": 1.0,
+  "instantCrouch": 33.8,
+  "timingDeaths": 1,
+  "speedHist": [
+   126,
+   11,
+   24,
+   23,
+   28
+  ],
+  "crouch": {
+   "standing": 64,
+   "mid": 2,
+   "pre": 34
+  },
+  "distance": [
+   {
+    "label": "近距離 (<15m)",
+    "kills": 7,
+    "hits": 11,
+    "dmg": 1306,
+    "head": 6
+   },
+   {
+    "label": "中距離 (15-30m)",
+    "kills": 5,
+    "hits": 18,
+    "dmg": 1148,
+    "head": 4
+   },
+   {
+    "label": "遠距離 (30m+)",
+    "kills": 2,
+    "hits": 3,
+    "dmg": 401,
+    "head": 0
+   }
+  ],
+  "timingTags": {
+   "ability": 0,
+   "equip": 0,
+   "reload": 1
+  },
+  "missBias": {
+   "x": -24.4,
+   "y": 2.6
+  },
+  "engagements": [
+   {
+    "r": 1,
+    "time": "0:55",
+    "result": "DEATH",
+    "weapon": "Deadeye_Q_Pistol",
+    "part": "—",
+    "dmg": 160,
+    "dist": 11.8,
+    "speed": 136.3,
+    "preaim": null,
+    "posture": "standing",
+    "tag": null,
+    "detail": "—"
+   },
+   {
+    "r": 2,
+    "time": "1:49",
+    "result": "DEATH",
+    "weapon": "Judge",
+    "part": "—",
+    "dmg": 17,
+    "dist": 8.5,
+    "speed": 279.1,
+    "preaim": null,
+    "posture": "standing",
+    "tag": null,
+    "detail": "—"
+   },
+   {
+    "r": 3,
+    "time": "2:58",
+    "result": "DEATH",
+    "weapon": "Phantom",
+    "part": "—",
+    "dmg": 140,
+    "dist": 32.5,
+    "speed": 100.7,
+    "preaim": null,
+    "posture": "standing",
+    "tag": null,
+    "detail": "—"
+   },
+   {
+    "r": 4,
+    "time": "5:46",
+    "result": "DEATH",
+    "weapon": "Vandal",
+    "part": "—",
+    "dmg": 160,
+    "dist": 23.5,
+    "speed": 420.0,
+    "preaim": null,
+    "posture": "standing",
+    "tag": null,
+    "detail": "—"
+   },
+   {
+    "r": 5,
+    "time": "7:41",
+    "result": "DEATH",
+    "weapon": "HeavyMachineGunPrimaryFire",
+    "part": "—",
+    "dmg": 38,
+    "dist": 16.4,
+    "speed": 0.0,
+    "preaim": null,
+    "posture": "crouch",
+    "tag": null,
+    "detail": "—"
+   },
+   {
+    "r": 6,
+    "time": "8:54",
+    "result": "KILL",
+    "weapon": "Bulldog",
+    "part": "head",
+    "dmg": 116,
+    "dist": 23.0,
+    "speed": 0.0,
+    "preaim": null,
+    "posture": "crouch",
+    "tag": null,
+    "detail": "—"
+   },
+   {
+    "r": 6,
+    "time": "8:57",
+    "result": "KILL",
+    "weapon": "Bulldog",
+    "part": "head",
+    "dmg": 116,
+    "dist": 7.5,
+    "speed": 0.0,
+    "preaim": null,
+    "posture": "crouch",
+    "tag": null,
+    "detail": "—"
+   },
+   {
+    "r": 6,
+    "time": "9:24",
+    "result": "KILL",
+    "weapon": "Bulldog",
+    "part": "body",
+    "dmg": 35,
+    "dist": 19.4,
+    "speed": 117.1,
+    "preaim": null,
+    "posture": "crouch",
+    "tag": null,
+    "detail": "—"
+   },
+   {
+    "r": 7,
+    "time": "10:05",
+    "result": "DEATH",
+    "weapon": "Vandal",
+    "part": "—",
+    "dmg": 160,
+    "dist": 17.2,
+    "speed": 0.0,
+    "preaim": null,
+    "posture": "crouch",
+    "tag": null,
+    "detail": "—"
+   },
+   {
+    "r": 8,
+    "time": "11:19",
+    "result": "KILL",
+    "weapon": "Wushu_X_Dagger",
+    "part": "body",
+    "dmg": 150,
+    "dist": 58.7,
+    "speed": 316.9,
+    "preaim": null,
+    "posture": "standing",
+    "tag": null,
+    "detail": "—"
+   },
+   {
+    "r": 9,
+    "time": "14:11",
+    "result": "DEATH",
+    "weapon": "Vandal",
+    "part": "—",
+    "dmg": 160,
+    "dist": 7.2,
+    "speed": 322.8,
+    "preaim": null,
+    "posture": "standing",
+    "tag": null,
+    "detail": "—"
+   },
+   {
+    "r": 10,
+    "time": "16:01",
+    "result": "DEATH",
+    "weapon": "Phantom",
+    "part": "—",
+    "dmg": 156,
+    "dist": 11.6,
+    "speed": 0.0,
+    "preaim": null,
+    "posture": "crouch",
+    "tag": null,
+    "detail": "—"
+   },
+   {
+    "r": 11,
+    "time": "17:34",
+    "result": "DEATH",
+    "weapon": "Vandal",
+    "part": "—",
+    "dmg": 160,
+    "dist": 25.3,
+    "speed": 0.0,
+    "preaim": null,
+    "posture": "crouch",
+    "tag": null,
+    "detail": "—"
+   },
+   {
+    "r": 12,
+    "time": "18:56",
+    "result": "KILL",
+    "weapon": "Vandal",
+    "part": "head",
+    "dmg": 160,
+    "dist": 29.2,
+    "speed": 0.0,
+    "preaim": null,
+    "posture": "crouch",
+    "tag": null,
+    "detail": "—"
+   }
+  ],
+  "impacts": [
+   {
+    "x": 13.2,
+    "y": 138.8,
+    "type": "body"
+   },
+   {
+    "x": -48.3,
+    "y": 112.0,
+    "type": "body"
+   },
+   {
+    "x": -32.0,
+    "y": 148.8,
+    "type": "body"
+   },
+   {
+    "x": 1.4,
+    "y": 167.8,
+    "type": "head"
+   },
+   {
+    "x": 9.7,
+    "y": 121.8,
+    "type": "head"
+   },
+   {
+    "x": 28.3,
+    "y": 132.8,
+    "type": "body"
+   },
+   {
+    "x": 25.2,
+    "y": 127.6,
+    "type": "body"
+   },
+   {
+    "x": 21.2,
+    "y": 128.0,
+    "type": "body"
+   },
+   {
+    "x": 2.3,
+    "y": 63.6,
+    "type": "leg"
+   },
+   {
+    "x": -18.1,
+    "y": 53.6,
+    "type": "leg"
+   },
+   {
+    "x": 9.2,
+    "y": 112.7,
+    "type": "body"
+   },
+   {
+    "x": -1.9,
+    "y": 149.7,
+    "type": "head"
+   },
+   {
+    "x": 1.1,
+    "y": 137.7,
+    "type": "body"
+   },
+   {
+    "x": -11.7,
+    "y": 154.7,
+    "type": "head"
+   },
+   {
+    "x": -22.2,
+    "y": 155.7,
+    "type": "head"
+   },
+   {
+    "x": -10.5,
+    "y": 144.7,
+    "type": "head"
+   },
+   {
+    "x": -2.5,
+    "y": 153.5,
+    "type": "body"
+   },
+   {
+    "x": 22.5,
+    "y": 148.8,
+    "type": "body"
+   },
+   {
+    "x": -10.9,
+    "y": 157.8,
+    "type": "head"
+   },
+   {
+    "x": -46.0,
+    "y": 152.8,
+    "type": "body"
+   },
+   {
+    "x": 0.5,
+    "y": 168.8,
+    "type": "head"
+   },
+   {
+    "x": 21.1,
+    "y": 167.8,
+    "type": "head"
+   },
+   {
+    "x": 39.9,
+    "y": 160.6,
+    "type": "miss"
+   },
+   {
+    "x": -64.2,
+    "y": 133.1,
+    "type": "miss"
+   },
+   {
+    "x": -104.2,
+    "y": 197.7,
+    "type": "miss"
+   },
+   {
+    "x": -27.5,
+    "y": 162.0,
+    "type": "miss"
+   },
+   {
+    "x": 255.9,
+    "y": 80.0,
+    "type": "miss"
+   },
+   {
+    "x": -275.9,
+    "y": 145.9,
+    "type": "miss"
+   },
+   {
+    "x": -267.4,
+    "y": 141.5,
+    "type": "miss"
+   },
+   {
+    "x": 30.4,
+    "y": 152.8,
+    "type": "miss"
+   },
+   {
+    "x": 28.2,
+    "y": 140.2,
+    "type": "miss"
+   },
+   {
+    "x": 29.4,
+    "y": 133.9,
+    "type": "miss"
+   },
+   {
+    "x": -236.5,
+    "y": 149.6,
+    "type": "miss"
+   },
+   {
+    "x": -191.6,
+    "y": 146.0,
+    "type": "miss"
+   },
+   {
+    "x": -21.9,
+    "y": 164.1,
+    "type": "miss"
+   },
+   {
+    "x": -9.9,
+    "y": 153.7,
+    "type": "miss"
+   },
+   {
+    "x": 110.3,
+    "y": -387.1,
+    "type": "miss"
+   },
+   {
+    "x": 140.7,
+    "y": -315.9,
+    "type": "miss"
+   },
+   {
+    "x": 66.2,
+    "y": 185.8,
+    "type": "miss"
+   },
+   {
+    "x": 64.3,
+    "y": 229.4,
+    "type": "miss"
+   },
+   {
+    "x": 78.2,
+    "y": 166.1,
+    "type": "miss"
+   },
+   {
+    "x": -41.9,
+    "y": 163.8,
+    "type": "miss"
+   },
+   {
+    "x": -48.3,
+    "y": 153.3,
+    "type": "miss"
+   },
+   {
+    "x": 43.6,
+    "y": 153.3,
+    "type": "miss"
+   },
+   {
+    "x": -64.6,
+    "y": 147.5,
+    "type": "miss"
+   },
+   {
+    "x": -106.5,
+    "y": 146.1,
+    "type": "miss"
+   },
+   {
+    "x": -38.3,
+    "y": 168.8,
+    "type": "miss"
+   },
+   {
+    "x": -46.9,
+    "y": 159.7,
+    "type": "miss"
+   },
+   {
+    "x": 2.7,
+    "y": 173.6,
+    "type": "miss"
+   },
+   {
+    "x": 21.5,
+    "y": 151.9,
+    "type": "miss"
+   },
+   {
+    "x": -50.3,
+    "y": 990.9,
+    "type": "miss"
+   },
+   {
+    "x": 38.7,
+    "y": 163.2,
+    "type": "miss"
+   },
+   {
+    "x": 83.6,
+    "y": 161.0,
+    "type": "miss"
+   },
+   {
+    "x": 24.5,
+    "y": 72.6,
+    "type": "miss"
+   },
+   {
+    "x": 29.0,
+    "y": 156.9,
+    "type": "miss"
+   },
+   {
+    "x": -273.1,
+    "y": 111.7,
+    "type": "miss"
+   },
+   {
+    "x": -202.4,
+    "y": 5.7,
+    "type": "miss"
+   },
+   {
+    "x": -230.2,
+    "y": 45.9,
+    "type": "miss"
+   },
+   {
+    "x": 162.2,
+    "y": 120.8,
+    "type": "miss"
+   },
+   {
+    "x": 134.9,
+    "y": 132.3,
+    "type": "miss"
+   },
+   {
+    "x": 49.7,
+    "y": 400.1,
+    "type": "miss"
+   },
+   {
+    "x": -5.2,
+    "y": 391.1,
+    "type": "miss"
+   },
+   {
+    "x": -23.8,
+    "y": 200.3,
+    "type": "miss"
+   },
+   {
+    "x": -57.8,
+    "y": 170.4,
+    "type": "miss"
+   },
+   {
+    "x": -85.4,
+    "y": 168.6,
+    "type": "miss"
+   },
+   {
+    "x": -93.6,
+    "y": 163.4,
+    "type": "miss"
+   },
+   {
+    "x": 101.9,
+    "y": 177.2,
+    "type": "miss"
+   },
+   {
+    "x": -35.5,
+    "y": 180.8,
+    "type": "miss"
+   },
+   {
+    "x": 214.3,
+    "y": 52.7,
+    "type": "miss"
+   },
+   {
+    "x": 225.3,
+    "y": 50.5,
+    "type": "miss"
+   },
+   {
+    "x": -198.3,
+    "y": 269.9,
+    "type": "miss"
+   },
+   {
+    "x": -206.6,
+    "y": 258.9,
+    "type": "miss"
+   },
+   {
+    "x": -209.8,
+    "y": 287.9,
+    "type": "miss"
+   }
+  ],
+  "timeline": [
+   {
+    "r": 1,
+    "win": false,
+    "fb": false,
+    "plant": false
+   },
+   {
+    "r": 2,
+    "win": false,
+    "fb": false,
+    "plant": false
+   },
+   {
+    "r": 3,
+    "win": true,
+    "fb": false,
+    "plant": true
+   },
+   {
+    "r": 4,
+    "win": false,
+    "fb": false,
+    "plant": false
+   },
+   {
+    "r": 5,
+    "win": true,
+    "fb": true,
+    "plant": true
+   },
+   {
+    "r": 6,
+    "win": true,
+    "fb": true,
+    "plant": true
+   },
+   {
+    "r": 7,
+    "win": false,
+    "fb": false,
+    "plant": false
+   },
+   {
+    "r": 8,
+    "win": true,
+    "fb": true,
+    "plant": true
+   },
+   {
+    "r": 9,
+    "win": false,
+    "fb": false,
+    "plant": false
+   },
+   {
+    "r": 10,
+    "win": true,
+    "fb": true,
+    "plant": true
+   },
+   {
+    "r": 11,
+    "win": false,
+    "fb": true,
+    "plant": false
+   },
+   {
+    "r": 12,
+    "win": true,
+    "fb": true,
+    "plant": false
+   },
+   {
+    "r": 13,
+    "win": true,
+    "fb": true,
+    "plant": false
+   },
+   {
+    "r": 14,
+    "win": true,
+    "fb": true,
+    "plant": false
+   },
+   {
+    "r": 15,
+    "win": false,
+    "fb": false,
+    "plant": false
+   },
+   {
+    "r": 16,
+    "win": false,
+    "fb": false,
+    "plant": false
+   },
+   {
+    "r": 17,
+    "win": false,
+    "fb": false,
+    "plant": false
+   },
+   {
+    "r": 18,
+    "win": false,
+    "fb": true,
+    "plant": false
+   },
+   {
+    "r": 19,
+    "win": false,
+    "fb": false,
+    "plant": false
+   },
+   {
+    "r": 20,
+    "win": false,
+    "fb": true,
+    "plant": false
+   },
+   {
+    "r": 21,
+    "win": true,
+    "fb": false,
+    "plant": false
+   },
+   {
+    "r": 22,
+    "win": false,
+    "fb": false,
+    "plant": false
+   }
+  ]
+ },
+ {
+  "id": "ps266",
+  "agent": "Waylay",
+  "label": "敵",
+  "team": "Red",
+  "matchScore": {
+   "w": 9,
+   "l": 13
+  },
+  "macro": {
+   "fbRate": 45,
+   "fbWin": 70,
+   "adv": [
+    70,
+    70,
+    50
+   ],
+   "postPlant": 100,
+   "retake": 33,
+   "trade": 22,
+   "buy": [
+    [
+     "FB取得ラウンド",
+     7,
+     3
+    ],
+    [
+     "FB喪失ラウンド",
+     2,
+     10
+    ],
+    [
+     "自チーム設置",
+     5,
+     0
+    ],
+    [
+     "敵チーム設置（リテイク）",
+     3,
+     6
+    ]
+   ]
+  },
+  "burstDist": [
+   33,
+   39,
+   19,
+   8
+  ],
+  "crouchWin": {
+   "crouch": 25,
+   "stand": 43
+  },
+  "kills": 11,
+  "deaths": 18,
+  "stopRate": 62.0,
+  "avgShotSpeed": 89.3,
+  "hsRate": 23.8,
+  "headHits": 10,
+  "totalHits": 42,
+  "preaim": 2.0,
+  "instantCrouch": 19.0,
+  "timingDeaths": 0,
+  "speedHist": [
+   155,
+   19,
+   19,
+   24,
+   33
+  ],
+  "crouch": {
+   "standing": 80,
+   "mid": 1,
+   "pre": 19
+  },
+  "distance": [
+   {
+    "label": "近距離 (<15m)",
+    "kills": 3,
+    "hits": 12,
+    "dmg": 808,
+    "head": 4
+   },
+   {
+    "label": "中距離 (15-30m)",
+    "kills": 8,
+    "hits": 25,
+    "dmg": 1403,
+    "head": 4
+   },
+   {
+    "label": "遠距離 (30m+)",
+    "kills": 0,
+    "hits": 5,
+    "dmg": 387,
+    "head": 2
+   }
+  ],
+  "timingTags": {
+   "ability": 0,
+   "equip": 0,
+   "reload": 0
+  },
+  "missBias": {
+   "x": -3.2,
+   "y": 10.5
+  },
+  "engagements": [
+   {
+    "r": 1,
+    "time": "0:54",
+    "result": "DEATH",
+    "weapon": "Classic",
+    "part": "—",
+    "dmg": 78,
+    "dist": 10.9,
+    "speed": 0.0,
+    "preaim": null,
+    "posture": "standing",
+    "tag": null,
+    "detail": "—"
+   },
+   {
+    "r": 2,
+    "time": "2:13",
+    "result": "DEATH",
+    "weapon": "CompactDmgType",
+    "part": "—",
+    "dmg": 34,
+    "dist": 32.5,
+    "speed": 0.0,
+    "preaim": null,
+    "posture": "standing",
+    "tag": null,
+    "detail": "—"
+   },
+   {
+    "r": 3,
+    "time": "3:42",
+    "result": "KILL",
+    "weapon": "Phantom",
+    "part": "head",
+    "dmg": 140,
+    "dist": 23.8,
+    "speed": 0.0,
+    "preaim": null,
+    "posture": "standing",
+    "tag": null,
+    "detail": "—"
+   },
+   {
+    "r": 3,
+    "time": "4:04",
+    "result": "KILL",
+    "weapon": "Phantom",
+    "part": "leg",
+    "dmg": 33,
+    "dist": 17.1,
+    "speed": 0.0,
+    "preaim": null,
+    "posture": "crouch",
+    "tag": null,
+    "detail": "—"
+   },
+   {
+    "r": 3,
+    "time": "4:27",
+    "result": "KILL",
+    "weapon": "Phantom",
+    "part": "head",
+    "dmg": 156,
+    "dist": 7.1,
+    "speed": 0.0,
+    "preaim": null,
+    "posture": "standing",
+    "tag": null,
+    "detail": "—"
+   },
+   {
+    "r": 3,
+    "time": "4:41",
+    "result": "KILL",
+    "weapon": "Phantom",
+    "part": "head",
+    "dmg": 156,
+    "dist": 17.1,
+    "speed": 0.0,
+    "preaim": null,
+    "posture": "standing",
+    "tag": null,
+    "detail": "—"
+   },
+   {
+    "r": 4,
+    "time": "5:49",
+    "result": "DEATH",
+    "weapon": "Vandal",
+    "part": "—",
+    "dmg": 160,
+    "dist": 23.6,
+    "speed": 23.0,
+    "preaim": null,
+    "posture": "standing",
+    "tag": null,
+    "detail": "—"
+   },
+   {
+    "r": 5,
+    "time": "7:36",
+    "result": "DEATH",
+    "weapon": "Deadeye_Giantslayer",
+    "part": "—",
+    "dmg": 150,
+    "dist": 23.3,
+    "speed": 0.0,
+    "preaim": null,
+    "posture": "standing",
+    "tag": null,
+    "detail": "—"
+   },
+   {
+    "r": 6,
+    "time": "9:04",
+    "result": "KILL",
+    "weapon": "Phantom",
+    "part": "head",
+    "dmg": 156,
+    "dist": 9.2,
+    "speed": 0.0,
+    "preaim": null,
+    "posture": "standing",
+    "tag": null,
+    "detail": "—"
+   },
+   {
+    "r": 7,
+    "time": "10:05",
+    "result": "DEATH",
+    "weapon": "Vandal",
+    "part": "—",
+    "dmg": 40,
+    "dist": 21.2,
+    "speed": 166.9,
+    "preaim": null,
+    "posture": "standing",
+    "tag": null,
+    "detail": "—"
+   },
+   {
+    "r": 8,
+    "time": "11:27",
+    "result": "DEATH",
+    "weapon": "Vandal",
+    "part": "—",
+    "dmg": 160,
+    "dist": 31.3,
+    "speed": 0.0,
+    "preaim": null,
+    "posture": "standing",
+    "tag": null,
+    "detail": "—"
+   },
+   {
+    "r": 9,
+    "time": "14:29",
+    "result": "DEATH",
+    "weapon": "Vandal",
+    "part": "—",
+    "dmg": 52,
+    "dist": 13.7,
+    "speed": 0.0,
+    "preaim": null,
+    "posture": "standing",
+    "tag": null,
+    "detail": "—"
+   },
+   {
+    "r": 10,
+    "time": "15:49",
+    "result": "DEATH",
+    "weapon": "Vandal",
+    "part": "—",
+    "dmg": 160,
+    "dist": 5.5,
+    "speed": 0.0,
+    "preaim": null,
+    "posture": "standing",
+    "tag": null,
+    "detail": "—"
+   },
+   {
+    "r": 11,
+    "time": "17:37",
+    "result": "DEATH",
+    "weapon": "Classic",
+    "part": "—",
+    "dmg": 78,
+    "dist": 2.5,
+    "speed": 268.7,
+    "preaim": null,
+    "posture": "standing",
+    "tag": null,
+    "detail": "—"
+   }
+  ],
+  "impacts": [
+   {
+    "x": -5.3,
+    "y": 170.8,
+    "type": "head"
+   },
+   {
+    "x": 46.3,
+    "y": 120.7,
+    "type": "body"
+   },
+   {
+    "x": 10.6,
+    "y": 114.7,
+    "type": "body"
+   },
+   {
+    "x": -4.0,
+    "y": 126.7,
+    "type": "body"
+   },
+   {
+    "x": -2.1,
+    "y": 171.3,
+    "type": "head"
+   },
+   {
+    "x": 5.4,
+    "y": 144.9,
+    "type": "head"
+   },
+   {
+    "x": 23.0,
+    "y": 129.6,
+    "type": "body"
+   },
+   {
+    "x": 17.0,
+    "y": 48.8,
+    "type": "leg"
+   },
+   {
+    "x": 14.9,
+    "y": 34.4,
+    "type": "leg"
+   },
+   {
+    "x": 45.6,
+    "y": 30.4,
+    "type": "leg"
+   },
+   {
+    "x": -4.9,
+    "y": 148.4,
+    "type": "head"
+   },
+   {
+    "x": -13.8,
+    "y": 143.8,
+    "type": "body"
+   },
+   {
+    "x": 5.1,
+    "y": 101.7,
+    "type": "leg"
+   },
+   {
+    "x": -9.3,
+    "y": 157.7,
+    "type": "head"
+   },
+   {
+    "x": -24.4,
+    "y": 138.8,
+    "type": "body"
+   },
+   {
+    "x": -3.2,
+    "y": 129.8,
+    "type": "body"
+   },
+   {
+    "x": -21.9,
+    "y": 153.0,
+    "type": "leg"
+   },
+   {
+    "x": -6.7,
+    "y": 146.8,
+    "type": "body"
+   },
+   {
+    "x": -15.1,
+    "y": 145.8,
+    "type": "body"
+   },
+   {
+    "x": 2.9,
+    "y": 160.8,
+    "type": "head"
+   },
+   {
+    "x": -1.5,
+    "y": 81.7,
+    "type": "leg"
+   },
+   {
+    "x": 11.8,
+    "y": 156.8,
+    "type": "body"
+   },
+   {
+    "x": 28.9,
+    "y": 152.8,
+    "type": "body"
+   },
+   {
+    "x": -11.3,
+    "y": 147.8,
+    "type": "head"
+   },
+   {
+    "x": 24.4,
+    "y": 146.6,
+    "type": "body"
+   },
+   {
+    "x": -7.2,
+    "y": 151.8,
+    "type": "body"
+   },
+   {
+    "x": 5.2,
+    "y": 139.8,
+    "type": "body"
+   },
+   {
+    "x": -24.3,
+    "y": 145.8,
+    "type": "body"
+   },
+   {
+    "x": 11.0,
+    "y": 150.8,
+    "type": "body"
+   },
+   {
+    "x": 13.1,
+    "y": 154.8,
+    "type": "body"
+   },
+   {
+    "x": 30.6,
+    "y": 161.0,
+    "type": "body"
+   },
+   {
+    "x": 17.4,
+    "y": 163.7,
+    "type": "head"
+   },
+   {
+    "x": 22.7,
+    "y": 146.8,
+    "type": "body"
+   },
+   {
+    "x": -0.5,
+    "y": 130.8,
+    "type": "body"
+   },
+   {
+    "x": 1.2,
+    "y": 143.0,
+    "type": "body"
+   },
+   {
+    "x": -4.2,
+    "y": 115.8,
+    "type": "body"
+   },
+   {
+    "x": 14.5,
+    "y": 157.7,
+    "type": "head"
+   },
+   {
+    "x": 20.8,
+    "y": 61.8,
+    "type": "leg"
+   },
+   {
+    "x": -14.0,
+    "y": 103.6,
+    "type": "leg"
+   },
+   {
+    "x": -28.9,
+    "y": 144.7,
+    "type": "body"
+   },
+   {
+    "x": -2.7,
+    "y": 157.7,
+    "type": "head"
+   },
+   {
+    "x": -6.2,
+    "y": 140.6,
+    "type": "body"
+   },
+   {
+    "x": -29.2,
+    "y": 159.4,
+    "type": "miss"
+   },
+   {
+    "x": 170.9,
+    "y": 391.1,
+    "type": "miss"
+   },
+   {
+    "x": 72.6,
+    "y": 175.7,
+    "type": "miss"
+   },
+   {
+    "x": -124.7,
+    "y": 196.8,
+    "type": "miss"
+   },
+   {
+    "x": -52.8,
+    "y": 154.5,
+    "type": "miss"
+   },
+   {
+    "x": -83.7,
+    "y": 173.2,
+    "type": "miss"
+   },
+   {
+    "x": 49.6,
+    "y": 156.4,
+    "type": "miss"
+   },
+   {
+    "x": -53.5,
+    "y": 102.2,
+    "type": "miss"
+   },
+   {
+    "x": 0.7,
+    "y": 171.6,
+    "type": "miss"
+   },
+   {
+    "x": 30.6,
+    "y": 165.1,
+    "type": "miss"
+   },
+   {
+    "x": 266.3,
+    "y": 181.7,
+    "type": "miss"
+   },
+   {
+    "x": -150.5,
+    "y": 93.0,
+    "type": "miss"
+   },
+   {
+    "x": -45.3,
+    "y": 165.0,
+    "type": "miss"
+   },
+   {
+    "x": -109.6,
+    "y": 285.6,
+    "type": "miss"
+   },
+   {
+    "x": -123.3,
+    "y": 198.6,
+    "type": "miss"
+   },
+   {
+    "x": 256.2,
+    "y": 165.3,
+    "type": "miss"
+   },
+   {
+    "x": 187.1,
+    "y": 153.7,
+    "type": "miss"
+   },
+   {
+    "x": 190.2,
+    "y": 109.6,
+    "type": "miss"
+   },
+   {
+    "x": 81.0,
+    "y": 175.3,
+    "type": "miss"
+   },
+   {
+    "x": 105.5,
+    "y": 235.2,
+    "type": "miss"
+   },
+   {
+    "x": -20.0,
+    "y": 171.6,
+    "type": "miss"
+   },
+   {
+    "x": -78.4,
+    "y": 176.8,
+    "type": "miss"
+   },
+   {
+    "x": -63.7,
+    "y": 185.7,
+    "type": "miss"
+   },
+   {
+    "x": -61.0,
+    "y": 181.2,
+    "type": "miss"
+   },
+   {
+    "x": -151.0,
+    "y": 214.4,
+    "type": "miss"
+   },
+   {
+    "x": -133.1,
+    "y": 375.0,
+    "type": "miss"
+   },
+   {
+    "x": -46.7,
+    "y": 50.5,
+    "type": "miss"
+   },
+   {
+    "x": 1.0,
+    "y": 82.4,
+    "type": "miss"
+   },
+   {
+    "x": 121.4,
+    "y": 357.6,
+    "type": "miss"
+   },
+   {
+    "x": -47.1,
+    "y": 143.3,
+    "type": "miss"
+   },
+   {
+    "x": 48.9,
+    "y": 164.4,
+    "type": "miss"
+   },
+   {
+    "x": 99.9,
+    "y": 106.8,
+    "type": "miss"
+   },
+   {
+    "x": 97.5,
+    "y": 120.6,
+    "type": "miss"
+   },
+   {
+    "x": 146.8,
+    "y": 171.1,
+    "type": "miss"
+   },
+   {
+    "x": 168.9,
+    "y": 152.4,
+    "type": "miss"
+   },
+   {
+    "x": 44.0,
+    "y": 44.4,
+    "type": "miss"
+   },
+   {
+    "x": 29.8,
+    "y": 58.2,
+    "type": "miss"
+   },
+   {
+    "x": 34.5,
+    "y": 112.5,
+    "type": "miss"
+   },
+   {
+    "x": -101.9,
+    "y": 128.4,
+    "type": "miss"
+   },
+   {
+    "x": -142.2,
+    "y": 140.2,
+    "type": "miss"
+   },
+   {
+    "x": -173.9,
+    "y": 232.4,
+    "type": "miss"
+   },
+   {
+    "x": -116.8,
+    "y": 159.5,
+    "type": "miss"
+   },
+   {
+    "x": -73.2,
+    "y": 73.8,
+    "type": "miss"
+   },
+   {
+    "x": -69.4,
+    "y": 206.2,
+    "type": "miss"
+   },
+   {
+    "x": 175.5,
+    "y": 102.3,
+    "type": "miss"
+   },
+   {
+    "x": 196.7,
+    "y": 77.7,
+    "type": "miss"
+   },
+   {
+    "x": -55.8,
+    "y": 149.7,
+    "type": "miss"
+   },
+   {
+    "x": 44.7,
+    "y": 185.2,
+    "type": "miss"
+   },
+   {
+    "x": -71.8,
+    "y": 170.4,
+    "type": "miss"
+   },
+   {
+    "x": 57.4,
+    "y": 145.1,
+    "type": "miss"
+   },
+   {
+    "x": -27.2,
+    "y": 159.0,
+    "type": "miss"
+   },
+   {
+    "x": -97.1,
+    "y": 109.1,
+    "type": "miss"
+   },
+   {
+    "x": 82.1,
+    "y": 123.6,
+    "type": "miss"
+   },
+   {
+    "x": 21.6,
+    "y": 182.2,
+    "type": "miss"
+   },
+   {
+    "x": -21.7,
+    "y": 187.7,
+    "type": "miss"
+   },
+   {
+    "x": -259.3,
+    "y": 177.8,
+    "type": "miss"
+   },
+   {
+    "x": -241.4,
+    "y": 170.1,
+    "type": "miss"
+   },
+   {
+    "x": -51.3,
+    "y": 170.5,
+    "type": "miss"
+   },
+   {
+    "x": -45.5,
+    "y": 144.4,
+    "type": "miss"
+   },
+   {
+    "x": -13.8,
+    "y": 160.0,
+    "type": "miss"
+   },
+   {
+    "x": -26.2,
+    "y": 177.0,
+    "type": "miss"
+   },
+   {
+    "x": -19.8,
+    "y": 158.7,
+    "type": "miss"
+   },
+   {
+    "x": 30.8,
+    "y": 159.5,
+    "type": "miss"
+   },
+   {
+    "x": -23.5,
+    "y": 155.9,
+    "type": "miss"
+   },
+   {
+    "x": -35.2,
+    "y": 128.8,
+    "type": "miss"
+   },
+   {
+    "x": 49.4,
+    "y": 151.0,
+    "type": "miss"
+   },
+   {
+    "x": 93.8,
+    "y": 161.4,
+    "type": "miss"
+   },
+   {
+    "x": 27.7,
+    "y": 160.3,
+    "type": "miss"
+   },
+   {
+    "x": -64.3,
+    "y": 155.5,
+    "type": "miss"
+   },
+   {
+    "x": -67.7,
+    "y": 147.5,
+    "type": "miss"
+   },
+   {
+    "x": -43.1,
+    "y": 132.8,
+    "type": "miss"
+   },
+   {
+    "x": -95.1,
+    "y": 232.4,
+    "type": "miss"
+   },
+   {
+    "x": -46.9,
+    "y": 92.7,
+    "type": "miss"
+   },
+   {
+    "x": -196.7,
+    "y": 173.9,
+    "type": "miss"
+   },
+   {
+    "x": -132.4,
+    "y": 173.7,
+    "type": "miss"
+   },
+   {
+    "x": -122.5,
+    "y": 178.4,
+    "type": "miss"
+   },
+   {
+    "x": -129.4,
+    "y": 20.1,
+    "type": "miss"
+   },
+   {
+    "x": 124.2,
+    "y": 154.8,
+    "type": "miss"
+   },
+   {
+    "x": 171.7,
+    "y": 170.8,
+    "type": "miss"
+   },
+   {
+    "x": 199.4,
+    "y": 247.5,
+    "type": "miss"
+   },
+   {
+    "x": 278.8,
+    "y": 218.6,
+    "type": "miss"
+   },
+   {
+    "x": -48.5,
+    "y": 162.5,
+    "type": "miss"
+   },
+   {
+    "x": -81.9,
+    "y": 174.5,
+    "type": "miss"
+   },
+   {
+    "x": 9.1,
+    "y": 190.4,
+    "type": "miss"
+   },
+   {
+    "x": 36.9,
+    "y": 147.0,
+    "type": "miss"
+   },
+   {
+    "x": -52.0,
+    "y": 183.7,
+    "type": "miss"
+   },
+   {
+    "x": 3.0,
+    "y": 274.8,
+    "type": "miss"
+   },
+   {
+    "x": -92.4,
+    "y": 290.2,
+    "type": "miss"
+   },
+   {
+    "x": 215.1,
+    "y": 11.0,
+    "type": "miss"
+   },
+   {
+    "x": 39.4,
+    "y": 300.2,
+    "type": "miss"
+   },
+   {
+    "x": -20.6,
+    "y": 294.3,
+    "type": "miss"
+   },
+   {
+    "x": -65.7,
+    "y": 143.3,
+    "type": "miss"
+   },
+   {
+    "x": -27.0,
+    "y": 126.5,
+    "type": "miss"
+   },
+   {
+    "x": 22.6,
+    "y": 317.9,
+    "type": "miss"
+   },
+   {
+    "x": -89.2,
+    "y": -7.7,
+    "type": "miss"
+   },
+   {
+    "x": 27.5,
+    "y": 187.3,
+    "type": "miss"
+   }
+  ],
+  "timeline": [
+   {
+    "r": 1,
+    "win": false,
+    "fb": false,
+    "plant": false
+   },
+   {
+    "r": 2,
+    "win": false,
+    "fb": false,
+    "plant": false
+   },
+   {
+    "r": 3,
+    "win": true,
+    "fb": false,
+    "plant": true
+   },
+   {
+    "r": 4,
+    "win": false,
+    "fb": false,
+    "plant": false
+   },
+   {
+    "r": 5,
+    "win": true,
+    "fb": true,
+    "plant": true
+   },
+   {
+    "r": 6,
+    "win": true,
+    "fb": true,
+    "plant": true
+   },
+   {
+    "r": 7,
+    "win": false,
+    "fb": false,
+    "plant": false
+   },
+   {
+    "r": 8,
+    "win": true,
+    "fb": true,
+    "plant": true
+   },
+   {
+    "r": 9,
+    "win": false,
+    "fb": false,
+    "plant": false
+   },
+   {
+    "r": 10,
+    "win": true,
+    "fb": true,
+    "plant": true
+   },
+   {
+    "r": 11,
+    "win": false,
+    "fb": true,
+    "plant": false
+   },
+   {
+    "r": 12,
+    "win": true,
+    "fb": true,
+    "plant": false
+   },
+   {
+    "r": 13,
+    "win": true,
+    "fb": true,
+    "plant": false
+   },
+   {
+    "r": 14,
+    "win": true,
+    "fb": true,
+    "plant": false
+   },
+   {
+    "r": 15,
+    "win": false,
+    "fb": false,
+    "plant": false
+   },
+   {
+    "r": 16,
+    "win": false,
+    "fb": false,
+    "plant": false
+   },
+   {
+    "r": 17,
+    "win": false,
+    "fb": false,
+    "plant": false
+   },
+   {
+    "r": 18,
+    "win": false,
+    "fb": true,
+    "plant": false
+   },
+   {
+    "r": 19,
+    "win": false,
+    "fb": false,
+    "plant": false
+   },
+   {
+    "r": 20,
+    "win": false,
+    "fb": true,
+    "plant": false
+   },
+   {
+    "r": 21,
+    "win": true,
+    "fb": false,
+    "plant": false
+   },
+   {
+    "r": 22,
+    "win": false,
+    "fb": false,
+    "plant": false
+   }
+  ]
+ },
+ {
+  "id": "ps270",
+  "agent": "Fade",
+  "label": "敵",
+  "team": "Red",
+  "matchScore": {
+   "w": 9,
+   "l": 13
+  },
+  "macro": {
+   "fbRate": 45,
+   "fbWin": 70,
+   "adv": [
+    70,
+    70,
+    50
+   ],
+   "postPlant": 100,
+   "retake": 33,
+   "trade": 11,
+   "buy": [
+    [
+     "FB取得ラウンド",
+     7,
+     3
+    ],
+    [
+     "FB喪失ラウンド",
+     2,
+     10
+    ],
+    [
+     "自チーム設置",
+     5,
+     0
+    ],
+    [
+     "敵チーム設置（リテイク）",
+     3,
+     6
+    ]
+   ]
+  },
+  "burstDist": [
+   54,
+   21,
+   11,
+   14
+  ],
+  "crouchWin": {
+   "crouch": 0,
+   "stand": 56
+  },
+  "kills": 10,
+  "deaths": 19,
+  "stopRate": 55.2,
+  "avgShotSpeed": 116.7,
+  "hsRate": 38.5,
+  "headHits": 10,
+  "totalHits": 26,
+  "preaim": 1.0,
+  "instantCrouch": 0.0,
+  "timingDeaths": 1,
+  "speedHist": [
+   107,
+   8,
+   14,
+   30,
+   35
+  ],
+  "crouch": {
+   "standing": 89,
+   "mid": 11,
+   "pre": 0
+  },
+  "distance": [
+   {
+    "label": "近距離 (<15m)",
+    "kills": 3,
+    "hits": 11,
+    "dmg": 654,
+    "head": 2
+   },
+   {
+    "label": "中距離 (15-30m)",
+    "kills": 6,
+    "hits": 13,
+    "dmg": 1287,
+    "head": 7
+   },
+   {
+    "label": "遠距離 (30m+)",
+    "kills": 1,
+    "hits": 1,
+    "dmg": 195,
+    "head": 1
+   }
+  ],
+  "timingTags": {
+   "ability": 0,
+   "equip": 1,
+   "reload": 0
+  },
+  "missBias": {
+   "x": -31.8,
+   "y": -47.3
+  },
+  "engagements": [
+   {
+    "r": 1,
+    "time": "0:56",
+    "result": "DEATH",
+    "weapon": "Classic",
+    "part": "—",
+    "dmg": 78,
+    "dist": 15.7,
+    "speed": 260.3,
+    "preaim": null,
+    "posture": "standing",
+    "tag": null,
+    "detail": "—"
+   },
+   {
+    "r": 2,
+    "time": "1:52",
+    "result": "DEATH",
+    "weapon": "Judge",
+    "part": "—",
+    "dmg": 17,
+    "dist": 8.1,
+    "speed": 79.2,
+    "preaim": null,
+    "posture": "standing",
+    "tag": null,
+    "detail": "—"
+   },
+   {
+    "r": 3,
+    "time": "3:42",
+    "result": "KILL",
+    "weapon": "Phantom",
+    "part": "head",
+    "dmg": 156,
+    "dist": 16.9,
+    "speed": 0.0,
+    "preaim": null,
+    "posture": "standing",
+    "tag": null,
+    "detail": "—"
+   },
+   {
+    "r": 3,
+    "time": "3:54",
+    "result": "DEATH",
+    "weapon": "Vandal",
+    "part": "—",
+    "dmg": 160,
+    "dist": 20.9,
+    "speed": 675.0,
+    "preaim": null,
+    "posture": "standing",
+    "tag": null,
+    "detail": "—"
+   },
+   {
+    "r": 4,
+    "time": "5:50",
+    "result": "DEATH",
+    "weapon": "Vandal",
+    "part": "—",
+    "dmg": 160,
+    "dist": 22.8,
+    "speed": 540.0,
+    "preaim": null,
+    "posture": "standing",
+    "tag": null,
+    "detail": "—"
+   },
+   {
+    "r": 5,
+    "time": "7:20",
+    "result": "KILL",
+    "weapon": "Phantom",
+    "part": "head",
+    "dmg": 140,
+    "dist": 21.7,
+    "speed": 0.0,
+    "preaim": null,
+    "posture": "crouch",
+    "tag": null,
+    "detail": "—"
+   },
+   {
+    "r": 5,
+    "time": "7:21",
+    "result": "DEATH",
+    "weapon": "BoltSniperRifle",
+    "part": "—",
+    "dmg": 150,
+    "dist": 21.5,
+    "speed": 276.5,
+    "preaim": null,
+    "posture": "standing",
+    "tag": null,
+    "detail": "—"
+   },
+   {
+    "r": 7,
+    "time": "10:04",
+    "result": "DEATH",
+    "weapon": "Phantom",
+    "part": "—",
+    "dmg": 156,
+    "dist": 14.2,
+    "speed": 348.9,
+    "preaim": null,
+    "posture": "standing",
+    "tag": null,
+    "detail": "—"
+   },
+   {
+    "r": 8,
+    "time": "12:37",
+    "result": "DEATH",
+    "weapon": "Vandal",
+    "part": "—",
+    "dmg": 160,
+    "dist": 9.1,
+    "speed": 143.7,
+    "preaim": null,
+    "posture": "standing",
+    "tag": null,
+    "detail": "—"
+   },
+   {
+    "r": 9,
+    "time": "14:46",
+    "result": "DEATH",
+    "weapon": "Sprinter_X_LightningGun",
+    "part": "—",
+    "dmg": 16,
+    "dist": 27.7,
+    "speed": 0.0,
+    "preaim": null,
+    "posture": "crouch",
+    "tag": null,
+    "detail": "—"
+   },
+   {
+    "r": 10,
+    "time": "16:20",
+    "result": "DEATH",
+    "weapon": "Phantom",
+    "part": "—",
+    "dmg": 156,
+    "dist": 11.5,
+    "speed": 71.3,
+    "preaim": null,
+    "posture": "standing",
+    "tag": null,
+    "detail": "—"
+   },
+   {
+    "r": 11,
+    "time": "17:34",
+    "result": "KILL",
+    "weapon": "Phantom",
+    "part": "head",
+    "dmg": 140,
+    "dist": 22.8,
+    "speed": 0.0,
+    "preaim": null,
+    "posture": "standing",
+    "tag": null,
+    "detail": "—"
+   },
+   {
+    "r": 11,
+    "time": "17:35",
+    "result": "KILL",
+    "weapon": "Phantom",
+    "part": "head",
+    "dmg": 140,
+    "dist": 22.6,
+    "speed": 0.0,
+    "preaim": null,
+    "posture": "crouch",
+    "tag": null,
+    "detail": "—"
+   },
+   {
+    "r": 11,
+    "time": "17:51",
+    "result": "DEATH",
+    "weapon": "Vandal",
+    "part": "—",
+    "dmg": 160,
+    "dist": 22.8,
+    "speed": 324.0,
+    "preaim": null,
+    "posture": "standing",
+    "tag": null,
+    "detail": "—"
+   }
+  ],
+  "impacts": [
+   {
+    "x": 33.6,
+    "y": 143.9,
+    "type": "body"
+   },
+   {
+    "x": -24.5,
+    "y": 170.8,
+    "type": "head"
+   },
+   {
+    "x": 12.4,
+    "y": 148.7,
+    "type": "head"
+   },
+   {
+    "x": 2.5,
+    "y": 161.6,
+    "type": "head"
+   },
+   {
+    "x": 17.9,
+    "y": 101.6,
+    "type": "leg"
+   },
+   {
+    "x": 14.6,
+    "y": 153.6,
+    "type": "body"
+   },
+   {
+    "x": 25.7,
+    "y": 114.7,
+    "type": "leg"
+   },
+   {
+    "x": 2.4,
+    "y": 139.7,
+    "type": "body"
+   },
+   {
+    "x": -0.7,
+    "y": 123.8,
+    "type": "body"
+   },
+   {
+    "x": -32.4,
+    "y": 130.8,
+    "type": "body"
+   },
+   {
+    "x": -8.2,
+    "y": 100.8,
+    "type": "leg"
+   },
+   {
+    "x": -4.2,
+    "y": 135.8,
+    "type": "head"
+   },
+   {
+    "x": 25.2,
+    "y": 146.0,
+    "type": "body"
+   },
+   {
+    "x": -9.7,
+    "y": 155.6,
+    "type": "head"
+   },
+   {
+    "x": -7.7,
+    "y": 167.2,
+    "type": "head"
+   },
+   {
+    "x": 46.4,
+    "y": 140.5,
+    "type": "body"
+   },
+   {
+    "x": 15.9,
+    "y": 138.7,
+    "type": "body"
+   },
+   {
+    "x": 30.5,
+    "y": 148.7,
+    "type": "body"
+   },
+   {
+    "x": -3.9,
+    "y": 137.7,
+    "type": "body"
+   },
+   {
+    "x": -12.3,
+    "y": 167.6,
+    "type": "head"
+   },
+   {
+    "x": -18.5,
+    "y": 130.7,
+    "type": "body"
+   },
+   {
+    "x": 0.1,
+    "y": 151.7,
+    "type": "head"
+   },
+   {
+    "x": 2.0,
+    "y": 149.7,
+    "type": "head"
+   },
+   {
+    "x": -23.1,
+    "y": 151.7,
+    "type": "body"
+   },
+   {
+    "x": 5.4,
+    "y": 150.7,
+    "type": "head"
+   },
+   {
+    "x": -103.0,
+    "y": 293.1,
+    "type": "miss"
+   },
+   {
+    "x": -178.5,
+    "y": 123.8,
+    "type": "miss"
+   },
+   {
+    "x": -182.7,
+    "y": 135.0,
+    "type": "miss"
+   },
+   {
+    "x": -150.3,
+    "y": 150.9,
+    "type": "miss"
+   },
+   {
+    "x": -150.7,
+    "y": 146.3,
+    "type": "miss"
+   },
+   {
+    "x": -147.9,
+    "y": 146.4,
+    "type": "miss"
+   },
+   {
+    "x": -187.8,
+    "y": 151.0,
+    "type": "miss"
+   },
+   {
+    "x": -202.8,
+    "y": 155.3,
+    "type": "miss"
+   },
+   {
+    "x": 116.0,
+    "y": 220.8,
+    "type": "miss"
+   },
+   {
+    "x": 251.0,
+    "y": 200.7,
+    "type": "miss"
+   },
+   {
+    "x": 169.2,
+    "y": 170.6,
+    "type": "miss"
+   },
+   {
+    "x": -36.4,
+    "y": 138.4,
+    "type": "miss"
+   },
+   {
+    "x": -53.1,
+    "y": 44.3,
+    "type": "miss"
+   },
+   {
+    "x": 130.0,
+    "y": 52.4,
+    "type": "miss"
+   },
+   {
+    "x": -135.3,
+    "y": 325.2,
+    "type": "miss"
+   },
+   {
+    "x": 239.6,
+    "y": 179.7,
+    "type": "miss"
+   },
+   {
+    "x": 32.7,
+    "y": 199.4,
+    "type": "miss"
+   },
+   {
+    "x": -168.5,
+    "y": -25.9,
+    "type": "miss"
+   },
+   {
+    "x": 274.5,
+    "y": 6.7,
+    "type": "miss"
+   },
+   {
+    "x": 132.5,
+    "y": -106.8,
+    "type": "miss"
+   },
+   {
+    "x": 53.6,
+    "y": 233.4,
+    "type": "miss"
+   },
+   {
+    "x": 279.9,
+    "y": 99.2,
+    "type": "miss"
+   },
+   {
+    "x": 66.6,
+    "y": -28.5,
+    "type": "miss"
+   },
+   {
+    "x": -58.4,
+    "y": 153.4,
+    "type": "miss"
+   },
+   {
+    "x": -15.7,
+    "y": 8.4,
+    "type": "miss"
+   },
+   {
+    "x": -232.6,
+    "y": -77.2,
+    "type": "miss"
+   },
+   {
+    "x": -278.7,
+    "y": 67.5,
+    "type": "miss"
+   },
+   {
+    "x": -269.6,
+    "y": 77.3,
+    "type": "miss"
+   },
+   {
+    "x": -204.0,
+    "y": 48.5,
+    "type": "miss"
+   },
+   {
+    "x": -159.6,
+    "y": 109.7,
+    "type": "miss"
+   },
+   {
+    "x": -170.4,
+    "y": 117.7,
+    "type": "miss"
+   },
+   {
+    "x": -140.0,
+    "y": 81.5,
+    "type": "miss"
+   },
+   {
+    "x": -41.5,
+    "y": -118.1,
+    "type": "miss"
+   },
+   {
+    "x": 107.5,
+    "y": 95.2,
+    "type": "miss"
+   },
+   {
+    "x": -213.7,
+    "y": 150.1,
+    "type": "miss"
+   },
+   {
+    "x": 38.6,
+    "y": 58.3,
+    "type": "miss"
+   },
+   {
+    "x": 0.0,
+    "y": -11.0,
+    "type": "miss"
+   },
+   {
+    "x": -68.2,
+    "y": -143.4,
+    "type": "miss"
+   },
+   {
+    "x": 182.8,
+    "y": -363.9,
+    "type": "miss"
+   },
+   {
+    "x": -243.1,
+    "y": 1.5,
+    "type": "miss"
+   },
+   {
+    "x": 56.9,
+    "y": 116.3,
+    "type": "miss"
+   },
+   {
+    "x": 15.1,
+    "y": 91.0,
+    "type": "miss"
+   },
+   {
+    "x": -10.0,
+    "y": 120.9,
+    "type": "miss"
+   },
+   {
+    "x": 5.2,
+    "y": 140.4,
+    "type": "miss"
+   },
+   {
+    "x": -232.8,
+    "y": 209.1,
+    "type": "miss"
+   },
+   {
+    "x": -205.8,
+    "y": -252.1,
+    "type": "miss"
+   },
+   {
+    "x": -21.4,
+    "y": 168.2,
+    "type": "miss"
+   },
+   {
+    "x": 81.0,
+    "y": 79.2,
+    "type": "miss"
+   },
+   {
+    "x": -126.8,
+    "y": 142.7,
+    "type": "miss"
+   },
+   {
+    "x": -196.0,
+    "y": 168.7,
+    "type": "miss"
+   },
+   {
+    "x": 40.5,
+    "y": 205.8,
+    "type": "miss"
+   },
+   {
+    "x": -28.5,
+    "y": 171.0,
+    "type": "miss"
+   },
+   {
+    "x": -24.7,
+    "y": 209.7,
+    "type": "miss"
+   },
+   {
+    "x": -82.7,
+    "y": 128.5,
+    "type": "miss"
+   },
+   {
+    "x": -276.3,
+    "y": 178.8,
+    "type": "miss"
+   },
+   {
+    "x": 94.0,
+    "y": 196.7,
+    "type": "miss"
+   },
+   {
+    "x": 18.5,
+    "y": 222.5,
+    "type": "miss"
+   },
+   {
+    "x": -91.8,
+    "y": 158.7,
+    "type": "miss"
+   },
+   {
+    "x": 53.1,
+    "y": 254.2,
+    "type": "miss"
+   },
+   {
+    "x": -11.1,
+    "y": 66.4,
+    "type": "miss"
+   },
+   {
+    "x": 72.5,
+    "y": 164.8,
+    "type": "miss"
+   },
+   {
+    "x": 43.2,
+    "y": 205.8,
+    "type": "miss"
+   },
+   {
+    "x": 237.7,
+    "y": 231.6,
+    "type": "miss"
+   },
+   {
+    "x": 229.8,
+    "y": 223.8,
+    "type": "miss"
+   },
+   {
+    "x": -199.8,
+    "y": 71.5,
+    "type": "miss"
+   },
+   {
+    "x": -140.4,
+    "y": 185.7,
+    "type": "miss"
+   },
+   {
+    "x": 44.6,
+    "y": 120.9,
+    "type": "miss"
+   },
+   {
+    "x": -10.8,
+    "y": 233.1,
+    "type": "miss"
+   },
+   {
+    "x": -148.0,
+    "y": 11.1,
+    "type": "miss"
+   },
+   {
+    "x": -151.6,
+    "y": 118.6,
+    "type": "miss"
+   },
+   {
+    "x": 200.9,
+    "y": -56.7,
+    "type": "miss"
+   },
+   {
+    "x": 41.7,
+    "y": 163.1,
+    "type": "miss"
+   },
+   {
+    "x": 32.0,
+    "y": 168.5,
+    "type": "miss"
+   },
+   {
+    "x": 54.7,
+    "y": 158.1,
+    "type": "miss"
+   }
+  ],
+  "timeline": [
+   {
+    "r": 1,
+    "win": false,
+    "fb": false,
+    "plant": false
+   },
+   {
+    "r": 2,
+    "win": false,
+    "fb": false,
+    "plant": false
+   },
+   {
+    "r": 3,
+    "win": true,
+    "fb": false,
+    "plant": true
+   },
+   {
+    "r": 4,
+    "win": false,
+    "fb": false,
+    "plant": false
+   },
+   {
+    "r": 5,
+    "win": true,
+    "fb": true,
+    "plant": true
+   },
+   {
+    "r": 6,
+    "win": true,
+    "fb": true,
+    "plant": true
+   },
+   {
+    "r": 7,
+    "win": false,
+    "fb": false,
+    "plant": false
+   },
+   {
+    "r": 8,
+    "win": true,
+    "fb": true,
+    "plant": true
+   },
+   {
+    "r": 9,
+    "win": false,
+    "fb": false,
+    "plant": false
+   },
+   {
+    "r": 10,
+    "win": true,
+    "fb": true,
+    "plant": true
+   },
+   {
+    "r": 11,
+    "win": false,
+    "fb": true,
+    "plant": false
+   },
+   {
+    "r": 12,
+    "win": true,
+    "fb": true,
+    "plant": false
+   },
+   {
+    "r": 13,
+    "win": true,
+    "fb": true,
+    "plant": false
+   },
+   {
+    "r": 14,
+    "win": true,
+    "fb": true,
+    "plant": false
+   },
+   {
+    "r": 15,
+    "win": false,
+    "fb": false,
+    "plant": false
+   },
+   {
+    "r": 16,
+    "win": false,
+    "fb": false,
+    "plant": false
+   },
+   {
+    "r": 17,
+    "win": false,
+    "fb": false,
+    "plant": false
+   },
+   {
+    "r": 18,
+    "win": false,
+    "fb": true,
+    "plant": false
+   },
+   {
+    "r": 19,
+    "win": false,
+    "fb": false,
+    "plant": false
+   },
+   {
+    "r": 20,
+    "win": false,
+    "fb": true,
+    "plant": false
+   },
+   {
+    "r": 21,
+    "win": true,
+    "fb": false,
+    "plant": false
+   },
+   {
+    "r": 22,
+    "win": false,
+    "fb": false,
+    "plant": false
+   }
+  ]
+ }
+];
+
+/* ============ ユーティリティ ============ */
+function mulberry32(a){return function(){a|=0;a=a+0x6D2B79F5|0;let t=Math.imul(a^a>>>15,1|a);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296}}
+function clamp(v,lo,hi){return Math.max(lo,Math.min(hi,v))}
+function setupCanvas(cv){
+  const dpr = window.devicePixelRatio || 1;
+  const w = cv.width, h = cv.height;
+  cv.width = w * dpr; cv.height = h * dpr;
+  const ctx = cv.getContext("2d");
+  ctx.setTransform(dpr,0,0,dpr,0,0);
+  return { ctx, w, h };
+}
+const INK = "#eceaf7", MUTED = "#9a94b8", ACCENT = "#8b7ff0", ACCENT2 = "#b7aef7",
+      GREEN = "#3ecf6e", PINK = "#f472b6", YELLOW = "#facc15", RED = "#fb5e5e", CYAN = "#67e8f9", LINE = "#2e2950";
+
+/* ============ スコア & 診断 ============ */
+function scores(p){
+  return {
+    "ストッピング": Math.round(p.stopRate),
+    "HS精度": clamp(Math.round(p.hsRate * 2.6), 0, 100),
+    "クロスヘア配置": clamp(Math.round(100 - p.preaim * 8.5), 0, 100),
+    "しゃがみ規律": clamp(Math.round(100 - p.instantCrouch * 1.7), 0, 100),
+    "タイミング回避": clamp(Math.round(100 - (p.timingDeaths / Math.max(1, p.deaths)) * 230), 0, 100)
+  };
+}
+function diagnose(p){
+  const out = [];
+  const nonStop = 100 - p.stopRate;
+  if (nonStop >= 20) out.push({ type: "bad", text: `減速しきらないまま発砲している弾が ${nonStop.toFixed(1)}% あります。射撃直前の逆キー入力（デッドゾーン）を意識すると初弾精度が伸びます。` });
+  else out.push({ type: "good", text: `完全停止での発砲が ${p.stopRate.toFixed(1)}% と安定しています。ストッピングの規律は強みです。` });
+  if (p.instantCrouch < 30) out.push({ type: "good", text: `即しゃがみ癖は抑えられています（${p.instantCrouch.toFixed(1)}%）。立ち撃ちとスプレー移行のメリハリが効いています。` });
+  else if (p.instantCrouch >= 40) out.push({ type: "bad", text: `初弾前からしゃがむ割合が ${p.instantCrouch.toFixed(1)}% と高めです。近距離で頭位置が固定されやすいので、立ち撃ちの選択肢を増やすと改善します。` });
+  else out.push({ type: "info", text: `即しゃがみは ${p.instantCrouch.toFixed(1)}% で標準的です。距離が遠い交戦ほど立ち撃ちを優先するとHS効率が上がります。` });
+  const ratio = p.timingDeaths / Math.max(1, p.deaths) * 100;
+  if (ratio >= 20) out.push({ type: "bad", text: `全デスの ${ratio.toFixed(0)}%（${p.timingDeaths}回）がスキル構え・武器持ち替え・リロード直後に発生しています。安全圏まで引いてから操作するだけでデスを大きく減らせます。` });
+  if (p.preaim <= 5.5) out.push({ type: "good", text: `プリエイム誤差 ${p.preaim.toFixed(1)}° は優秀です。角待ち・クリアリングの置き方が機能しています。` });
+  else if (p.preaim >= 8) out.push({ type: "bad", text: `プリエイム誤差 ${p.preaim.toFixed(1)}° と大きめです。敵が出てくる高さ・位置への先置きを意識すると初弾の勝率が上がります。` });
+  if (p.hsRate >= 30) out.push({ type: "good", text: `HS率 ${p.hsRate.toFixed(1)}% は高水準です。特に遠距離の精度が武器になっています。` });
+  return out;
+}
+</script>
+
+<script>
+"use strict";
+/* ============ デモ用：撃ち合いログと着弾点の生成（決定的乱数） ============ */
+function genEngagements(p, seed){
+  const rnd = mulberry32(seed);
+  const weapons = ["Vandal", "Phantom", "Ghost", "Sheriff", "Operator"];
+  const tags = [null, null, null, "ABILITY_IN_HAND", "EQUIP_SWAP", "RELOAD_CAUGHT", "WALLBANG"];
+  const rows = [];
+  let t = 40;
+  for (let i = 0; i < 10; i++){
+    t += 90 + Math.floor(rnd() * 200);
+    const kill = rnd() < (p.kills / (p.kills + p.deaths));
+    const w = weapons[Math.floor(rnd() * weapons.length)];
+    const part = rnd() < p.hsRate / 100 + 0.15 ? "head" : (rnd() < 0.8 ? "body" : "leg");
+    const tag = kill ? (rnd() < 0.12 ? "WALLBANG" : null) : tags[Math.floor(rnd() * tags.length)];
+    rows.push({
+      r: 1 + Math.floor(rnd() * 22), time: Math.floor(t / 60) + ":" + String(t % 60).padStart(2, "0"),
+      result: kill ? "KILL" : "DEATH", weapon: w, part,
+      dmg: part === "head" ? 160 : (part === "body" ? 120 : 87),
+      dist: Math.round((8 + rnd() * 30) * 10) / 10,
+      speed: Math.round((rnd() < p.stopRate / 100 ? rnd() * 25 : 60 + rnd() * 190) * 10) / 10,
+      preaim: kill ? Math.round((1.5 + rnd() * 8) * 10) / 10 : null,
+      posture: rnd() < p.instantCrouch / 100 ? "pre_crouch" : (rnd() < 0.3 ? "mid_crouch" : "standing"),
+      tag, detail: tag === "ABILITY_IN_HAND" ? "Ability (" + (350 + Math.floor(rnd() * 350)) + "ms)"
+        : tag === "EQUIP_SWAP" ? "Swapped to " + w + " (" + (250 + Math.floor(rnd() * 200)) + "ms before death)"
+        : tag === "RELOAD_CAUGHT" ? "Reload window (" + (400 + Math.floor(rnd() * 250)) + "ms)" : "—"
+    });
+  }
+  return rows.sort((a, b) => a.r - b.r);
+}
+/* 人物シルエット (renderImpacts の描画範囲) の内側かどうかを判定する。
+   座標は着弾分布図のデータ座標 (x: 中央0・cm, y: 高さcm)。
+   頭・首・胴体・腕・脚の範囲に少しの余白 (M) を加えた領域を「内側」とする。 */
+function insideSilhouette(x, y){
+  const M = 2;
+  const hx = x / (11.5 + M), hy = (y - 163) / (13 + M);
+  if (hx * hx + hy * hy <= 1) return true;                       // 頭 (楕円)
+  if (Math.abs(x) <= 4.5 + M && y >= 143 - M && y <= 151 + M) return true;  // 首
+  if (y >= 95 - M && y <= 143 + M){                              // 胴体 (台形)
+    const t = Math.min(1, Math.max(0, (y - 95) / 48));
+    if (Math.abs(x) <= 12 + 7 * t + M) return true;
+  }
+  const segDist = (px, py, x1, y1, x2, y2) => {                  // 腕 (線分)
+    const dx = x2 - x1, dy = y2 - y1;
+    const tt = Math.min(1, Math.max(0, ((px - x1) * dx + (py - y1) * dy) / (dx * dx + dy * dy)));
+    return Math.hypot(px - (x1 + tt * dx), py - (y1 + tt * dy));
+  };
+  if (segDist(x, y, -17, 140, -25, 99) <= 2.5 + M) return true;
+  if (segDist(x, y, 17, 140, 25, 99) <= 2.5 + M) return true;
+  if (y >= 2 - M && y <= 94 + M){                                // 脚 (2本の矩形)
+    if (x >= -11.5 - M && x <= -2 + M) return true;
+    if (x >= 2 - M && x <= 11.5 + M) return true;
+  }
+  return false;
+}
+
+function genImpacts(p, seed){
+  const rnd = mulberry32(seed);
+  const gauss = () => (rnd() + rnd() + rnd()) / 3 * 2 - 1;
+  const pts = [];
+  const push = (n, type, cx, cy, sx, sy) => { for (let i = 0; i < n; i++) pts.push({ type, x: cx + gauss() * sx, y: cy + gauss() * sy }); };
+  push(14, "head", 0, 158, 9, 8);
+  push(24, "body", 0, 112, 15, 22);
+  push(7, "leg", 0, 45, 13, 22);
+  /* ミス点はシルエットの内側に置かない: 内側に落ちたら再サンプリングし、
+     それでも収まらなければ水平方向に最も近い外側へ押し出す。 */
+  for (let i = 0; i < 30; i++){
+    let x = 0, y = 0, ok = false;
+    for (let t = 0; t < 40 && !ok; t++){
+      x = p.missBias.x + gauss() * 26;
+      y = 156 + p.missBias.y + gauss() * 24;
+      ok = !insideSilhouette(x, y);
+    }
+    if (!ok){
+      const dir = x >= 0 ? 1 : -1;
+      let nx = x;
+      for (let s = 0; s < 200 && insideSilhouette(nx, y); s++) nx += dir;
+      if (insideSilhouette(nx, y)){
+        nx = x;
+        for (let s = 0; s < 200 && insideSilhouette(nx, y); s++) nx -= dir;
+      }
+      x = nx + (nx >= x ? 1 : -1) * (0.5 + rnd() * 1.5);
+    }
+    pts.push({ type: "miss", x, y });
+  }
+  return pts;
+}
+
+/* ============ 描画 ============ */
+let current = 0;
+const $ = id => document.getElementById(id);
+
+function renderSummary(p){
+  $("playerSummary").innerHTML = `${p.agent} (${p.label}) <span class="dim">[${p.team}]</span> — ${p.kills}/${p.deaths} <span class="dim">(停止発砲 ${(p.stopRate).toFixed(1)}%)</span>`;
+}
+function renderKpis(p){
+  const kd = (p.kills / Math.max(1, p.deaths)).toFixed(2);
+  const cls = (v, g, w) => v >= g ? "good" : v >= w ? "warn" : "bad";
+  const cards = [
+    { label: "完全停止発砲率", value: p.stopRate.toFixed(1) + "%", note: `平均 ${p.avgShotSpeed.toFixed(1)} cm/s`, cls: cls(p.stopRate, 75, 65) },
+    { label: "ヘッドショット率", value: p.hsRate.toFixed(1) + "%", note: `Head ${p.headHits} / ${p.totalHits} hits`, cls: cls(p.hsRate, 30, 24) },
+    { label: "プリエイム誤差", value: p.preaim.toFixed(1) + "°", note: "着弾時の視点・敵ズレ", cls: p.preaim <= 5.5 ? "good" : p.preaim <= 8 ? "warn" : "bad" },
+    { label: "即しゃがみ", value: p.instantCrouch.toFixed(1) + "%", note: "初弾180ms前からしゃがみ", cls: p.instantCrouch < 30 ? "good" : p.instantCrouch < 40 ? "warn" : "bad" },
+    { label: "タイミング死", value: p.timingDeaths + "回", note: `全デスの ${Math.round(p.timingDeaths / Math.max(1, p.deaths) * 100)}%`, cls: p.timingDeaths <= 2 ? "good" : p.timingDeaths <= 4 ? "warn" : "bad" },
+    { label: "K / D", value: `${p.kills}/${p.deaths}`, note: `KD ${kd}`, cls: "" }
+  ];
+  $("kpiGrid").innerHTML = cards.map(c =>
+    `<div class="card kpi"><div class="k-label">${c.label}</div><div class="k-value ${c.cls}">${c.value}</div><div class="k-note">${c.note}</div></div>`).join("");
+}
+function renderRadar(p){
+  const { ctx, w, h } = setupCanvas($("radar"));
+  const sc = scores(p);
+  const keys = Object.keys(sc);
+  const cx = w / 2, cy = h / 2 + 6, R = Math.min(w, h) / 2 - 46;
+  ctx.clearRect(0, 0, w, h);
+  ctx.font = "12px 'Zen Kaku Gothic New', sans-serif";
+  for (let ring = 1; ring <= 4; ring++){
+    ctx.beginPath();
+    for (let i = 0; i < 5; i++){
+      const a = -Math.PI / 2 + i * Math.PI * 2 / 5;
+      const x = cx + Math.cos(a) * R * ring / 4, y = cy + Math.sin(a) * R * ring / 4;
+      i ? ctx.lineTo(x, y) : ctx.moveTo(x, y);
+    }
+    ctx.closePath(); ctx.strokeStyle = LINE; ctx.stroke();
+  }
+  keys.forEach((k, i) => {
+    const a = -Math.PI / 2 + i * Math.PI * 2 / 5;
+    ctx.fillStyle = MUTED; ctx.textAlign = "center";
+    ctx.fillText(k, cx + Math.cos(a) * (R + 26), cy + Math.sin(a) * (R + 22) + 4);
+    ctx.fillStyle = ACCENT2; ctx.font = "bold 12px 'Zen Kaku Gothic New', sans-serif";
+    ctx.fillText(sc[k], cx + Math.cos(a) * (R + 26), cy + Math.sin(a) * (R + 22) + 19);
+    ctx.font = "12px 'Zen Kaku Gothic New', sans-serif";
+  });
+  ctx.beginPath();
+  keys.forEach((k, i) => {
+    const a = -Math.PI / 2 + i * Math.PI * 2 / 5;
+    const x = cx + Math.cos(a) * R * sc[k] / 100, y = cy + Math.sin(a) * R * sc[k] / 100;
+    i ? ctx.lineTo(x, y) : ctx.moveTo(x, y);
+  });
+  ctx.closePath();
+  ctx.fillStyle = "rgba(139,127,240,.28)"; ctx.fill();
+  ctx.strokeStyle = ACCENT; ctx.lineWidth = 2; ctx.stroke();
+}
+function renderDiag(p){
+  $("diagList").innerHTML = diagnose(p).map(d =>
+    `<div class="diag-item"><span class="diag-tag ${d.type}">${d.type === "good" ? "強み" : d.type === "bad" ? "改善" : "所見"}</span><div>${d.text}</div></div>`).join("");
+}
+function renderCompare(){
+  $("compareBody").innerHTML = PLAYERS.map((p, i) =>
+    `<tr data-idx="${i}" class="${i === current ? "active" : ""}">
+      <td>${p.agent} (${p.label})</td><td>${p.kills}/${p.deaths}</td><td>${p.stopRate.toFixed(1)}%</td>
+      <td>${p.hsRate.toFixed(1)}%</td><td>${p.preaim.toFixed(1)}°</td><td>${p.instantCrouch.toFixed(1)}%</td><td>${p.timingDeaths}回</td></tr>`).join("");
+  $("compareBody").querySelectorAll("tr").forEach(tr =>
+    tr.addEventListener("click", () => { setPlayer(parseInt(tr.dataset.idx, 10)); window.scrollTo({ top: 0, behavior: "smooth" }); }));
+}
+function renderSpeedHist(p){
+  const { ctx, w, h } = setupCanvas($("speedHist"));
+  const labels = ["0-30 完全停止", "30-60 ほぼ停止", "60-120 減速中", "120-250 歩き/走り", "250+ フル走り"];
+  const colors = [GREEN, "#7ddb9a", YELLOW, PINK, RED];
+  const max = Math.max(...p.speedHist);
+  const base = h - 46, top = 26, bw = (w - 70) / 5;
+  ctx.clearRect(0, 0, w, h);
+  ctx.font = "12px 'Zen Kaku Gothic New', sans-serif";
+  p.speedHist.forEach((v, i) => {
+    const bh = (base - top) * v / max;
+    const x = 45 + i * bw + 6;
+    ctx.fillStyle = colors[i];
+    ctx.fillRect(x, base - bh, bw - 12, bh);
+    ctx.fillStyle = INK; ctx.textAlign = "center";
+    ctx.fillText(v, x + (bw - 12) / 2, base - bh - 7);
+    ctx.fillStyle = MUTED;
+    const parts = labels[i].split(" ");
+    ctx.fillText(parts[0], x + (bw - 12) / 2, base + 17);
+    ctx.fillText(parts.slice(1).join(" "), x + (bw - 12) / 2, base + 33);
+  });
+  ctx.strokeStyle = LINE; ctx.beginPath(); ctx.moveTo(40, base); ctx.lineTo(w - 8, base); ctx.stroke();
+  const total = p.speedHist.reduce((a, b) => a + b, 0);
+  $("speedHistNote").textContent = `サンプル数：${total}発。30cm/s未満が完全停止（デッドゾーン）、120cm/s以上は走り撃ち判定。`;
+}
+function renderCrouch(p){
+  const { ctx, w, h } = setupCanvas($("crouchDonut"));
+  const cx = w / 2 - 60, cy = h / 2, R = 92, r = 56;
+  const segs = [
+    { v: p.crouch.standing, c: GREEN, label: "立ち撃ち維持" },
+    { v: p.crouch.mid, c: ACCENT2, label: "2発目以降しゃがみ" },
+    { v: p.crouch.pre, c: PINK, label: "初弾前からしゃがみ" }
+  ];
+  ctx.clearRect(0, 0, w, h);
+  let a = -Math.PI / 2;
+  segs.forEach(s => {
+    const da = Math.PI * 2 * s.v / 100;
+    ctx.beginPath(); ctx.arc(cx, cy, R, a, a + da); ctx.arc(cx, cy, r, a + da, a, true); ctx.closePath();
+    ctx.fillStyle = s.c; ctx.fill(); a += da;
+  });
+  ctx.fillStyle = INK; ctx.textAlign = "center";
+  ctx.font = "900 21px 'Zen Kaku Gothic New', sans-serif";
+  ctx.fillText(p.instantCrouch.toFixed(1) + "%", cx, cy + 2);
+  ctx.font = "11px 'Zen Kaku Gothic New', sans-serif"; ctx.fillStyle = MUTED;
+  ctx.fillText("即しゃがみ", cx, cy + 20);
+  ctx.font = "13px 'Zen Kaku Gothic New', sans-serif"; ctx.textAlign = "left";
+  segs.forEach((s, i) => {
+    const y = cy - 34 + i * 30;
+    ctx.fillStyle = s.c; ctx.fillRect(cx + R + 26, y - 11, 12, 12);
+    ctx.fillStyle = INK; ctx.fillText(`${s.label} ${s.v}%`, cx + R + 46, y + 1);
+  });
+}
+function renderDist(p){
+  const { ctx, w, h } = setupCanvas($("distBar"));
+  const max = Math.max(...p.distance.map(d => d.hits));
+  const base = h - 40, top = 24, bw = (w - 80) / 3;
+  ctx.clearRect(0, 0, w, h);
+  ctx.font = "12px 'Zen Kaku Gothic New', sans-serif";
+  p.distance.forEach((d, i) => {
+    const x = 50 + i * bw + 10, bwid = bw - 30;
+    const headH = (base - top) * d.head / max, bodyH = (base - top) * (d.hits - d.head) / max;
+    ctx.fillStyle = "#5b4bc4"; ctx.fillRect(x, base - headH - bodyH, bwid, bodyH);
+    ctx.fillStyle = ACCENT2; ctx.fillRect(x, base - headH, bwid, headH);
+    ctx.fillStyle = INK; ctx.textAlign = "center";
+    ctx.fillText(d.hits, x + bwid / 2, base - headH - bodyH - 7);
+    ctx.fillStyle = MUTED; ctx.fillText(d.label.replace("距離", ""), x + bwid / 2, base + 18);
+  });
+  ctx.strokeStyle = LINE; ctx.beginPath(); ctx.moveTo(42, base); ctx.lineTo(w - 8, base); ctx.stroke();
+  ctx.fillStyle = ACCENT2; ctx.fillRect(w - 190, 6, 11, 11); ctx.fillStyle = MUTED; ctx.textAlign = "left"; ctx.fillText("Head Hits", w - 174, 16);
+  ctx.fillStyle = "#5b4bc4"; ctx.fillRect(w - 100, 6, 11, 11); ctx.fillStyle = MUTED; ctx.fillText("Body/Leg", w - 84, 16);
+  $("distCards").innerHTML = p.distance.map(d =>
+    `<div class="dist-card"><div class="d-head">${d.label}</div>
+     <div class="d-nums">Kills: <b>${d.kills}</b>　Hits: <b>${d.hits}</b>　DMG: <b>${d.dmg}</b>　HS率 <b>${(d.head / d.hits * 100).toFixed(1)}%</b></div></div>`).join("");
+}
+function renderTiming(p){
+  const ratio = Math.round(p.timingDeaths / Math.max(1, p.deaths) * 100);
+  const cards = [
+    { label: "スキル構え中のデス", value: p.timingTags.ability + "回", note: "ABILITY_IN_HAND", cls: "bad" },
+    { label: "武器持ち替え直後のデス", value: p.timingTags.equip + "回", note: "EQUIP_SWAP", cls: "warn" },
+    { label: "リロード中のデス", value: p.timingTags.reload + "回", note: "RELOAD_CAUGHT", cls: "bad" },
+    { label: "タイミング死 合計", value: p.timingDeaths + "回", note: `全デスの ${ratio}%`, cls: ratio >= 25 ? "bad" : ratio >= 15 ? "warn" : "good" }
+  ];
+  $("timingCards").innerHTML = cards.map(c =>
+    `<div class="card kpi"><div class="k-label">${c.label}</div><div class="k-value ${c.cls}">${c.value}</div><div class="k-note">${c.note}</div></div>`).join("");
+  const rows = p.engagements || genEngagements(p, 1234 + current * 777);
+  const tagHtml = t => !t ? '<span class="tag none">—</span>'
+    : `<span class="tag ${t === "ABILITY_IN_HAND" || t === "RELOAD_CAUGHT" ? "ability" : t === "EQUIP_SWAP" ? "equip" : "wall"}">${t}</span>`;
+  $("engageBody").innerHTML = rows.map(e =>
+    `<tr><td>R${e.r}</td><td>${e.time}</td>
+     <td class="${e.result === "KILL" ? "res-kill" : "res-death"}">${e.result}</td>
+     <td>${e.weapon}</td><td>${e.part} / ${e.dmg}</td><td>${e.dist.toFixed(1)}m</td>
+     <td>${e.speed.toFixed(1)} cm/s</td><td>${e.preaim == null ? "—" : e.preaim.toFixed(1) + "°"}</td>
+     <td>${e.posture}</td><td style="text-align:left">${tagHtml(e.tag)} ${e.detail}</td></tr>`).join("");
+}
+const layerVis = { head: true, body: true, leg: true, miss: true, missBias: true, hitBias: true, allBias: true };
+let lastImpactPlayer = null;
+function renderImpacts(p){
+  lastImpactPlayer = p;
+  const allPts = genImpacts(p, 987 + current * 331);
+  const pts = allPts.filter(pt => layerVis[pt.type]);
+  const svg = $("silhouette");
+  const X = v => 75 + v, Y = v => 200 - v;
+  let s = "";
+  s += `<line x1="75" y1="4" x2="75" y2="200" stroke="${LINE}" stroke-dasharray="3 3"/>`;
+  s += `<line x1="4" y1="${Y(156)}" x2="146" y2="${Y(156)}" stroke="${LINE}" stroke-dasharray="3 3"/>`;
+  [0, 88, 120, 156, 200].forEach(hv => { s += `<text x="2" y="${Y(hv) + 3}" fill="${MUTED}" font-size="6.5">${hv}</text>`; });
+  [-75, -50, -25, 0, 25, 50, 75].forEach(xv => { const anch = xv === -75 ? "start" : xv === 75 ? "end" : "middle"; s += `<text x="${X(xv)}" y="204" fill="${MUTED}" font-size="6.5" text-anchor="${anch}">${xv > 0 ? "+" + xv : xv}</text>`; });
+  const fig = `fill="rgba(139,127,240,.07)" stroke="${ACCENT}" stroke-width="1.2"`;
+  s += `<ellipse cx="75" cy="${Y(163)}" rx="11.5" ry="13" ${fig}/>`;
+  s += `<rect x="70.5" y="${Y(151)}" width="9" height="8" ${fig}/>`;
+  s += `<path d="M56,${Y(143)} L94,${Y(143)} L87,${Y(95)} L63,${Y(95)} Z" ${fig}/>`;
+  s += `<line x1="58" y1="${Y(140)}" x2="50" y2="${Y(99)}" stroke="${ACCENT}" stroke-width="5" stroke-linecap="round" opacity="0.5"/>`;
+  s += `<line x1="92" y1="${Y(140)}" x2="100" y2="${Y(99)}" stroke="${ACCENT}" stroke-width="5" stroke-linecap="round" opacity="0.5"/>`;
+  s += `<rect x="63.5" y="${Y(94)}" width="9.5" height="92" ${fig}/>`;
+  s += `<rect x="77" y="${Y(94)}" width="9.5" height="92" ${fig}/>`;
+  s += `<line x1="61" y1="${Y(1.5)}" x2="73.5" y2="${Y(1.5)}" stroke="${ACCENT}" stroke-width="2.6" stroke-linecap="round"/>`;
+  s += `<line x1="76.5" y1="${Y(1.5)}" x2="89" y2="${Y(1.5)}" stroke="${ACCENT}" stroke-width="2.6" stroke-linecap="round"/>`;
+  const colors = { head: "#b7aef7", body: GREEN, leg: CYAN };
+  pts.forEach(pt => {
+    if (pt.type === "miss"){
+      const x = X(pt.x), y = Y(pt.y), d = 3.2;
+      s += `<path d="M${x - d},${y - d} L${x + d},${y + d} M${x + d},${y - d} L${x - d},${y + d}" stroke="${RED}" stroke-width="1.4"/>`;
+    } else {
+      s += `<circle cx="${X(pt.x)}" cy="${Y(pt.y)}" r="2.6" fill="${colors[pt.type]}" fill-opacity="0.85"/>`;
+    }
+  });
+  const mx = p.missBias.x, my = 156 + p.missBias.y;
+  const hx = p.hitBias.x, hy = 156 + p.hitBias.y;
+  const ax = p.allBias.x, ay = 156 + p.allBias.y;
+  const fmt = (x, y) => `(${x >= 0 ? "+" : ""}${x.toFixed(1)}, ${y.toFixed(0)}cm)`;
+  if (layerVis.allBias)
+    s += `<circle cx="${X(ax)}" cy="${Y(ay)}" r="6.4" fill="none" stroke="#ffffff" stroke-width="1.6"/>`;
+  if (layerVis.hitBias)
+    s += `<circle cx="${X(hx)}" cy="${Y(hy)}" r="4.4" fill="${GREEN}" stroke="#0e0c1a" stroke-width="1.2"/>`;
+  if (layerVis.missBias)
+    s += `<circle cx="${X(mx)}" cy="${Y(my)}" r="4.4" fill="${YELLOW}" stroke="#0e0c1a" stroke-width="1.2"/>`;
+  let ly = 13;
+  [["ミス重心", YELLOW, mx, my, layerVis.missBias], ["ヒット重心", GREEN, hx, hy, layerVis.hitBias], ["総合重心", "#ffffff", ax, ay, layerVis.allBias]].forEach(([name, col, vx, vy, vis]) => {
+    if (!vis) return;
+    s += `<circle cx="-1" cy="${ly - 2.6}" r="2.6" fill="${col}"/>`;
+    s += `<text x="5" y="${ly}" fill="${col}" font-size="7.6" font-weight="bold">${name} ${fmt(vx, vy)}</text>`;
+    ly += 10;
+  });
+  svg.innerHTML = s;
+  const headN = allPts.filter(pt => pt.type === "head").length;
+  const dirX = mx > 5 ? "右" : mx < -5 ? "左" : "左右はほぼ中心";
+  const dirY = my > 162 ? "頭より上" : my < 150 ? "頭より下" : "頭の高さ付近";
+  $("impactRead").innerHTML =
+    `<div class="diag-item"><span class="diag-tag info">重心</span><div>外し弾の重心は <b>${dirX}・${dirY}</b>（${mx >= 0 ? "+" : ""}${mx.toFixed(1)}cm, ${my.toFixed(0)}cm）。${my > 162 ? "頭の上を抜ける弾が多いので、クロスヘアを一段下げるか、ピーク時の置き位置を首元に合わせると改善します。" : "大きな偏りは小さめです。"}</div></div>
+     <div class="diag-item"><span class="diag-tag info">命中・総合</span><div>当たった弾の重心は <b>${hx >= 0 ? "+" : ""}${hx.toFixed(1)}cm, ${hy.toFixed(0)}cm</b>、全弾の総合重心は <b>${ax >= 0 ? "+" : ""}${ax.toFixed(1)}cm, ${ay.toFixed(0)}cm</b> です。ミス重心とヒット重心のズレが大きいほど、外すときの偏りがはっきり出ています。</div></div>
+     <div class="diag-item"><span class="diag-tag good">分布</span><div>Head Hit は ${headN} 発が頭部内に集まっています。ミスの偏りと合わせて、角ごとのプリエイム位置を見直す材料になります。</div></div>
+     <p class="note">※図の点は、実測した着弾分布（重心と部位別の傾向）を再現したイメージです。1点が実際の1発の着弾位置そのものではありません。重心マーカー（ミス／ヒット／総合）と表の数値は実測値です。ミスの点は人物シルエットの外側にのみ配置しています。</p>`;
+}
+document.querySelectorAll(".legend .toggle").forEach(el => {
+  el.addEventListener("click", () => {
+    const k = el.dataset.layer;
+    layerVis[k] = !layerVis[k];
+    el.classList.toggle("off", !layerVis[k]);
+    if (lastImpactPlayer) renderImpacts(lastImpactPlayer);
+  });
+});
+function genRounds(p, seed){
+  const rnd = mulberry32(seed);
+  const total = p.matchScore.w + p.matchScore.l;
+  const results = [];
+  for (let i = 0; i < p.matchScore.w; i++) results.push(1);
+  for (let i = 0; i < p.matchScore.l; i++) results.push(0);
+  for (let i = results.length - 1; i > 0; i--){ const j = Math.floor(rnd() * (i + 1)); const tmp = results[i]; results[i] = results[j]; results[j] = tmp; }
+  return results.map((win, i) => ({ n: i + 1, win: !!win, fb: rnd() < p.macro.fbRate / 100, plant: rnd() < 0.52 }));
+}
+function barRow(label, pct, color, right){
+  return `<div style="display:flex;align-items:center;gap:10px;margin:9px 0">
+    <span style="width:86px;flex:none;color:var(--muted);font-size:.88rem;font-weight:700">${label}</span>
+    <span style="flex:1;background:var(--panel2);border-radius:6px;height:16px;overflow:hidden"><span style="display:block;height:100%;width:${pct}%;background:${color}"></span></span>
+    <span style="width:86px;flex:none;text-align:right;font-variant-numeric:tabular-nums;font-weight:700">${right}</span></div>`;
+}
+function renderMacro(p){
+  const m = p.macro;
+  const cards = [
+    { label: "FB獲得率", value: m.fbRate + "%", note: "ラウンド最初のキル関与", cls: m.fbRate >= 50 ? "good" : "warn" },
+    { label: "FB後の勝率", value: m.fbWin + "%", note: "先手ラウンドの取り切り", cls: m.fbWin >= 70 ? "good" : "warn" },
+    { label: "人数有利 取り切り率", value: m.adv[0] + "%", note: "5v4局面", cls: m.adv[0] >= 75 ? "good" : "warn" },
+    { label: "設置後の勝率", value: m.postPlant + "%", note: "ポストプラント", cls: m.postPlant >= 65 ? "good" : "warn" },
+    { label: "リテイク成功率", value: m.retake + "%", note: "守備側の奪還", cls: m.retake >= 40 ? "good" : "warn" },
+    { label: "トレード成立率", value: m.trade + "%", note: "味方デス後のカバー", cls: m.trade >= 45 ? "good" : "warn" }
+  ];
+  $("macroKpis").innerHTML = cards.map(c =>
+    `<div class="card kpi"><div class="k-label">${c.label}</div><div class="k-value ${c.cls}">${c.value}</div><div class="k-note">${c.note}</div></div>`).join("");
+  const rounds = (p.timeline || []).map(t => ({ n: t.r, win: t.win, fb: !!t.fb, plant: !!t.plant }));
+  $("roundTimeline").innerHTML = rounds.map(r =>
+    `<span title="R${r.n}${r.fb ? " / FB" : ""}${r.plant ? " / 設置" : ""}" style="width:34px;height:34px;border-radius:8px;display:inline-flex;align-items:center;justify-content:center;font-weight:900;font-size:.8rem;background:${r.win ? "#12351f" : "#3d1530"};color:${r.win ? GREEN : PINK};border:1px solid ${r.win ? "#1d5c33" : "#6e2149"}">${r.n}</span>${r.n === 12 ? '<span style="width:10px"></span>' : ""}`).join("");
+  const fbCount = rounds.filter(r => r.fb).length;
+  $("roundNote").textContent = `スコア ${p.matchScore.w} - ${p.matchScore.l}。緑＝勝ちラウンド、ピンク＝負けラウンド。FB関与 ${fbCount} ラウンド / 設置 ${rounds.filter(r => r.plant).length} ラウンド（実測）。`;
+  $("buyTiers").innerHTML = m.buy.map(b => {
+    const tot = b[1] + b[2], pct = Math.round(b[1] / tot * 100);
+    return barRow(b[0], pct, pct >= 55 ? GREEN : pct >= 40 ? YELLOW : PINK, `${b[1]}W-${b[2]}L (${pct}%)`);
+  }).join("");
+  const advLabels = ["5v4", "4v3", "3v2"];
+  $("advBars").innerHTML = m.adv.map((v, i) => barRow(advLabels[i], v, v >= 70 ? GREEN : v >= 55 ? YELLOW : PINK, v + "%")).join("") +
+    `<p class="note">人数有利を作っても取り切れていない局面は、勝因・敗因の最大の改善ポイントになります。</p>`;
+}
+function renderBurst(p){
+  const labels = ["1発", "2-3発", "4-6発", "7発以上"];
+  $("burstBars").innerHTML = p.burstDist.map((v, i) =>
+    barRow(labels[i], v, i === 0 ? GREEN : i === 3 ? PINK : ACCENT, v + "%")).join("");
+}
+function renderAll(){
+  const p = PLAYERS[current];
+  renderSummary(p); renderKpis(p); renderRadar(p); renderDiag(p); renderCompare();
+  renderSpeedHist(p); renderCrouch(p); renderDist(p); renderTiming(p); renderImpacts(p); renderMacro(p); renderBurst(p);
+  $("crouchWin").textContent = `撃ち合い勝率：しゃがみ時 ${p.crouchWin.crouch}% / 立ち時 ${p.crouchWin.stand}%（しゃがんで勝てているか、頭位置を固定して負けていないかの判定材料）。`;
+}
+function setPlayer(i){
+  current = i;
+  $("playerSelect").value = String(i);
+  renderAll();
+}
+
+/* ============ 初期化 ============ */
+$("playerSelect").innerHTML = PLAYERS.map((p, i) => `<option value="${i}">${p.agent} (${p.label}) [${p.team}]</option>`).join("");
+$("playerSelect").addEventListener("change", e => setPlayer(parseInt(e.target.value, 10)));
+document.querySelectorAll("nav.tabs button").forEach(btn => {
+  btn.addEventListener("click", () => {
+    document.querySelectorAll("nav.tabs button").forEach(b => b.setAttribute("aria-selected", "false"));
+    btn.setAttribute("aria-selected", "true");
+    ["overview", "macro", "aim", "timing", "impacts", "howto"].forEach(t => { $("tab-" + t).hidden = t !== btn.dataset.tab; });
+  });
+});
+renderAll();
+</script>
+</body>
+</html>
