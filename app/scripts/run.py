@@ -15,6 +15,10 @@
 を設定すると、そのコマンドでパースする。--player-ps <番号> で最初の試合の
 プレイヤー選択をスキップできる。--subject <UUID> でプレイヤーを subject
 指定できる (バッチモードではこちらが確実)。--no-open でブラウザ自動表示をしない。
+
+v1.2: 一度プレイヤーを選ぶと settings.json (ツールと同じフォルダ) に保存され、
+次回からは自動でそのプレイヤーが選ばれる。選び直したい場合は settings.json を
+削除してから実行する。保存されるのは自分の識別子 (subject) のみで、外部送信はしない。
 """
 import json
 import os
@@ -50,6 +54,31 @@ SCRIPT_STEPS = [
     ("compute_macro.py", "ラウンド勝敗・マクロ指標の計算"),
 ]
 KNOWN_BUILDS = ("release-13.09", "release-13.10", "release-13.11")
+SETTINGS_PATH = os.path.join(ROOT, "settings.json")
+
+
+def load_saved_subject():
+    """settings.json に保存された自分の subject を返す (なければ None)。"""
+    try:
+        with open(SETTINGS_PATH, encoding="utf-8") as fh:
+            data = json.load(fh)
+        subject = data.get("subject")
+        return subject if isinstance(subject, str) and subject else None
+    except Exception:
+        return None
+
+
+def save_subject(subject):
+    """選択したプレイヤーの subject を settings.json に保存する。"""
+    if not subject:
+        return
+    try:
+        with open(SETTINGS_PATH, "w", encoding="utf-8") as fh:
+            json.dump({"subject": subject}, fh, ensure_ascii=False, indent=1)
+        log("このプレイヤーを保存しました。次回からは自動で選択されます。")
+        log("(選び直したい場合は、ツールと同じフォルダにある settings.json を削除してください)")
+    except OSError:
+        log("注意: プレイヤーの保存に失敗しました (settings.json が書き込めませんでした)。")
 
 
 def log(msg):
@@ -158,17 +187,16 @@ def find_ps_by_subject(mp, subject):
 
 
 def prompt_select_player(mp, opts):
-    """プレイヤー一覧を表示して選択させ、ps (int) を返す。"""
-    players = sorted_players(mp)
-    log("プレイヤー一覧 (自分を選んでください):")
-    for i, (ps, m) in enumerate(players, 1):
-        log(f"  {i}. {m['agent']} (チーム {m['team']})  K{m['kills']}/D{m['deaths']}")
-    log("")
+    """プレイヤーを決定し、(ps, how) を返す。how は 'opt' / 'saved' / 'manual'。
+
+    優先順位: --subject / --player-ps の明示指定 > settings.json の保存済み
+    プレイヤー (この試合に含まれている場合) > 一覧からの手動選択。
+    """
     if opts.get("subject"):
         ps = find_ps_by_subject(mp, opts["subject"])
         if ps is None:
             fail("指定された --subject のプレイヤーがこの試合に含まれていません。")
-        return ps
+        return ps, "opt"
     if opts.get("player_ps"):
         try:
             sel_ps = int(opts["player_ps"])
@@ -176,7 +204,18 @@ def prompt_select_player(mp, opts):
             fail("--player-ps には番号を入力してください。")
         if str(sel_ps) not in mp:
             fail(f"プレイヤー番号 {sel_ps} は存在しません。")
-        return sel_ps
+        return sel_ps, "opt"
+    saved = load_saved_subject()
+    if saved:
+        ps = find_ps_by_subject(mp, saved)
+        if ps is not None:
+            return ps, "saved"
+        log("保存されているプレイヤーはこの試合に含まれていませんでした。一覧から選び直してください。")
+    players = sorted_players(mp)
+    log("プレイヤー一覧 (自分を選んでください):")
+    for i, (ps, m) in enumerate(players, 1):
+        log(f"  {i}. {m['agent']} (チーム {m['team']})  K{m['kills']}/D{m['deaths']}")
+    log("")
     for _ in range(3):
         try:
             n = int(input("自分の番号を入力して Enter を押してください (1-%d): " % len(players)))
@@ -184,7 +223,7 @@ def prompt_select_player(mp, opts):
             log("番号を入力してください。")
             continue
         if 1 <= n <= len(players):
-            return int(players[n - 1][0])
+            return int(players[n - 1][0]), "manual"
         log(f"1〜{len(players)} の番号を入力してください。")
     fail("プレイヤーが選択されませんでした。")
 
@@ -223,9 +262,14 @@ def run_single(vrf_path, opts):
     neutral = macro["score"]  # {"Red": n, "Blue": n} (チーム共通の試合スコア)
     log(f"解析完了: {mapname} Red {neutral['Red']}-{neutral['Blue']} Blue")
     log("")
-    sel_ps = prompt_select_player(mp, opts)
+    sel_ps, how = prompt_select_player(mp, opts)
     sel = mp[str(sel_ps)]
-    log(f"選択: {sel['agent']} (K{sel['kills']}/D{sel['deaths']})")
+    if how == "saved":
+        log(f"保存されているプレイヤーとして自動選択しました: {sel['agent']} (K{sel['kills']}/D{sel['deaths']})")
+    else:
+        log(f"選択: {sel['agent']} (K{sel['kills']}/D{sel['deaths']})")
+        if how == "manual":
+            save_subject(sel.get("subject"))
     out_html = os.path.join(OUTDIR, stem + ".html")
     log("ダッシュボードを生成しています...")
     build_dashboard(workdir, sel_ps, build, mapname, macro, out_html)
@@ -269,12 +313,17 @@ def run_batch(vrf_paths, opts):
             neutral = macro["score"]
             log(f"解析完了: {mapname} Red {neutral['Red']}-{neutral['Blue']} Blue")
             log("")
-            sel_ps = prompt_select_player(mp, opts)
+            sel_ps, how = prompt_select_player(mp, opts)
             subject = mp[str(sel_ps)].get("subject")
             if not subject:
                 fail("選択したプレイヤーの識別情報を取得できませんでした。")
             sel = mp[str(sel_ps)]
-            log(f"選択: {sel['agent']} (K{sel['kills']}/D{sel['deaths']}) — 以後の試合はこのプレイヤーで集計します")
+            if how == "saved":
+                log(f"保存されているプレイヤーとして自動選択しました: {sel['agent']} (K{sel['kills']}/D{sel['deaths']}) — 以後の試合もこのプレイヤーで集計します")
+            else:
+                log(f"選択: {sel['agent']} (K{sel['kills']}/D{sel['deaths']}) — 以後の試合はこのプレイヤーで集計します")
+                if how == "manual":
+                    save_subject(subject)
         else:
             sel_ps = find_ps_by_subject(mp, subject)
             if sel_ps is None:
